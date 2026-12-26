@@ -1,0 +1,255 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { accepted, fill, openApp } from './helpers/app.js';
+
+const contract = JSON.parse(readFileSync(new URL('../contract/submissions.json', import.meta.url), 'utf8'));
+const FORMS = [
+  { kind: 'service_request', screen: 'service-request', fill: fill.service, submit: '#service-submit', phone: '#service-phone' },
+  { kind: 'generator_lead', screen: 'generator-sizing', fill: fill.generator, submit: '#gen-submit', phone: '#gen-phone' },
+  { kind: 'maintenance_request', screen: 'maintenance', fill: fill.maintenance, submit: '#maint-submit', phone: '#maint-phone' }
+];
+
+async function openForm(form, options) {
+  const app = await openApp(options);
+  app.window.eval(`navigateTo('${form.screen}')`);
+  return app;
+}
+
+for (const form of FORMS) {
+  test(`${form.kind}: sends exactly what the bot expects and shows the reference`, async (t) => {
+    const app = await openForm(form, { server: () => accepted('R-77') });
+    t.after(app.close);
+    form.fill(app);
+    app.click(form.submit);
+    await app.until(() => app.screen() === 'success', 'success screen');
+    const [request] = app.requests;
+    assert.equal(request.path, '/api/miniapp/submit');
+    assert.equal(request.headers['X-Telegram-Init-Data'], 'stand-in-signed-data');
+    assert.match(request.body.submissionId, /^[\w-]{8,64}$/);
+    assert.deepEqual(
+      { ...request.body, submissionId: '' },
+      { ...contract[form.kind], submissionId: '' }
+    );
+    assert.match(app.text('#screen-success'), /R-77/);
+    assert.deepEqual(app.errors, []);
+  });
+
+  test(`${form.kind}: a server that is down is retried, then reported honestly`, async (t) => {
+    let up = false;
+    const app = await openForm(form, {
+      server: () => (up ? accepted() : { status: 502, body: { success: false, error: 'Backend unreachable' } })
+    });
+    t.after(app.close);
+    form.fill(app);
+    app.click(form.submit);
+    const status = `#screen-${form.screen} .send-status`;
+    await app.until(() => app.shown(`${status} .retry-btn`), 'retry button');
+    assert.equal(app.requests.length, 3);
+    assert.equal(app.screen(), form.screen);
+    assert.match(app.text(status), /not sent/i);
+    assert.match(app.text(status), /\(720\) 955-0284/);
+    assert.equal(app.calls.sendData.length, 0);
+    assert.equal(app.$(form.phone).value, '(720) 555-0123');
+
+    up = true;
+    app.click(`${status} .retry-btn`);
+    await app.until(() => app.screen() === 'success', 'success screen');
+    assert.equal(new Set(app.requests.map((r) => r.body.submissionId)).size, 1);
+  });
+
+  test(`${form.kind}: a bad phone number is pointed out and nothing is sent`, async (t) => {
+    const app = await openForm(form, { server: () => accepted() });
+    t.after(app.close);
+    form.fill(app);
+    app.type(form.phone, '555-0123');
+    app.click(form.submit);
+    assert.equal(app.requests.length, 0);
+    assert.equal(app.$(form.phone).getAttribute('aria-invalid'), 'true');
+    const error = app.$(`#${app.$(form.phone).getAttribute('aria-describedby')}`);
+    assert.match(error.textContent, /10-digit/);
+    assert.equal(app.window.document.activeElement, app.$(form.phone));
+    app.type(form.phone, '7205550123');
+    assert.equal(app.$(form.phone).getAttribute('aria-invalid'), null);
+  });
+}
+
+const [service, , maintenance] = FORMS;
+
+test('an empty service form lists every missing answer', async (t) => {
+  const app = await openForm(service, { telegram: { initDataUnsafe: {} }, server: () => accepted() });
+  t.after(app.close);
+  app.click('#service-submit');
+  const errors = [...app.window.document.querySelectorAll('#screen-service-request .field-error')]
+    .map((node) => node.textContent).filter(Boolean);
+  assert.equal(errors.length, 3);
+  assert.equal(app.requests.length, 0);
+});
+
+test('double tapping submit sends one request', async (t) => {
+  const app = await openForm(service, { server: () => accepted() });
+  t.after(app.close);
+  fill.service(app);
+  app.click('#service-submit');
+  app.click('#service-submit');
+  await app.until(() => app.screen() === 'success');
+  assert.equal(app.requests.length, 1);
+});
+
+test('sending the same details again after success keeps the ID, so the bot sees a repeat', async (t) => {
+  const app = await openForm(service, { server: () => accepted() });
+  t.after(app.close);
+  fill.service(app);
+  for (let round = 0; round < 2; round += 1) {
+    app.window.eval("navigateTo('service-request')");
+    app.click('#service-submit');
+    await app.until(() => app.screen() === 'success');
+  }
+  assert.equal(app.requests[0].body.submissionId, app.requests[1].body.submissionId);
+});
+
+test('a server that never answers is given up on', async (t) => {
+  const app = await openForm(service, { server: () => new Promise(() => {}) });
+  t.after(app.close);
+  fill.service(app);
+  app.click('#service-submit');
+  await app.until(() => app.shown('#screen-service-request .retry-btn'), 'retry button');
+  assert.equal(app.requests.length, 3);
+});
+
+test('a dead connection is retried and then works', async (t) => {
+  let tries = 0;
+  const app = await openForm(service, {
+    server: () => {
+      tries += 1;
+      if (tries < 3) throw new TypeError('Failed to fetch');
+      return accepted();
+    }
+  });
+  t.after(app.close);
+  fill.service(app);
+  app.click('#service-submit');
+  await app.until(() => app.screen() === 'success');
+  assert.equal(tries, 3);
+});
+
+test('an answer that is not a real receipt is never shown as success', async (t) => {
+  for (const answer of [{ status: 200, body: '<html>' }, { status: 200, body: {} }, { status: 200, body: { success: true, data: {} } }]) {
+    const app = await openForm(service, { server: () => answer });
+    t.after(app.close);
+    fill.service(app);
+    app.click('#service-submit');
+    await app.until(() => app.shown('#screen-service-request .retry-btn'));
+    assert.equal(app.screen(), 'service-request');
+  }
+});
+
+test('changing the details after a failure makes a new request', async (t) => {
+  let up = false;
+  const app = await openForm(service, { server: () => (up ? accepted() : { status: 503, body: {} }) });
+  t.after(app.close);
+  fill.service(app);
+  app.click('#service-submit');
+  await app.until(() => app.shown('#screen-service-request .retry-btn'));
+  const failedId = app.requests[0].body.submissionId;
+  up = true;
+  app.type('#service-notes', 'Something else');
+  app.click('#service-submit');
+  await app.until(() => app.screen() === 'success');
+  assert.notEqual(app.requests.at(-1).body.submissionId, failedId);
+});
+
+test('problems the server finds are shown on the right field', async (t) => {
+  const app = await openForm(maintenance, {
+    server: () => ({ status: 400, body: { success: false, data: { fields: { phone: 'Server says no.', preferredDate: 'Pick another day.' } } } })
+  });
+  t.after(app.close);
+  fill.maintenance(app);
+  app.click('#maint-submit');
+  await app.until(() => app.$('#maint-phone').getAttribute('aria-invalid') === 'true');
+  assert.match(app.text('#screen-maintenance'), /Server says no\..*Pick another day\./s);
+  assert.equal(app.requests.length, 1);
+});
+
+test('an old sign-in and too many requests each say what to do, without hammering the server', async (t) => {
+  for (const [status, words] of [[401, /close this app and open it again/i], [429, /wait a minute/i]]) {
+    const app = await openForm(service, { server: () => ({ status, body: {} }) });
+    t.after(app.close);
+    fill.service(app);
+    app.click('#service-submit');
+    await app.until(() => app.shown('#screen-service-request .send-status'));
+    await app.until(() => words.test(app.text('#screen-service-request .send-status')));
+    assert.equal(app.requests.length, 1);
+  }
+});
+
+test('opened from a chat keyboard button, the request goes through Telegram and says so', async (t) => {
+  const app = await openForm(service, { telegram: { initData: '' }, server: () => accepted() });
+  t.after(app.close);
+  fill.service(app);
+  app.click('#service-submit');
+  await app.until(() => app.calls.sendData.length === 1);
+  assert.equal(app.requests.length, 0);
+  assert.equal(JSON.parse(app.calls.sendData[0]).category, 'panels');
+  assert.doesNotMatch(app.text('#screen-service-request .send-status'), /submitted/i);
+  assert.match(app.text('#screen-service-request .send-status'), /reply in the chat/i);
+});
+
+test('opened outside Telegram, the app says it cannot send and gives the phone number', async (t) => {
+  for (const options of [{ noTelegram: true }, { telegram: { initData: '', platform: 'unknown' } }]) {
+    const app = await openForm(service, { ...options, server: () => accepted() });
+    t.after(app.close);
+    fill.service(app);
+    app.click('#service-submit');
+    await app.until(() => /Telegram/.test(app.text('#screen-service-request .send-status')));
+    assert.match(app.text('#screen-service-request .send-status'), /955-0284/);
+    assert.equal(app.requests.length + app.calls.sendData.length, 0);
+    assert.deepEqual(app.errors, []);
+  }
+});
+
+test('choosing Emergency tells the customer to call', async (t) => {
+  const app = await openForm(service, { server: () => accepted() });
+  t.after(app.close);
+  assert.equal(app.shown('#emergency-note'), false);
+  app.click('[data-urgency="emergency"]');
+  assert.equal(app.shown('#emergency-note'), true);
+  assert.match(app.text('#emergency-note'), /911.*\(720\) 955-0284/);
+});
+
+test('a shared location is sent, and a refused one is explained', async (t) => {
+  const manager = (location) => ({
+    isLocationAvailable: true,
+    init(done) { done(); },
+    getLocation(done) { done(location); }
+  });
+  const app = await openForm(service, {
+    telegram: { LocationManager: manager({ latitude: 39.7, longitude: -104.9 }) }, server: () => accepted()
+  });
+  t.after(app.close);
+  fill.service(app);
+  app.click('.location-btn');
+  app.click('#service-submit');
+  await app.until(() => app.screen() === 'success');
+  assert.deepEqual({ ...app.requests[0].body.location }, { lat: 39.7, lng: -104.9 });
+
+  const refused = await openForm(service, { telegram: { LocationManager: manager(null) }, server: () => accepted() });
+  t.after(refused.close);
+  refused.click('.location-btn');
+  assert.match(refused.text('#location-note'), /type your address/i);
+});
+
+test('the booking screen is clear that a chosen day is not confirmed', async (t) => {
+  const app = await openForm(maintenance, { server: () => accepted() });
+  t.after(app.close);
+  assert.equal(app.shown('#maint-form'), false);
+  app.click('[data-service="battery"]');
+  assert.match(app.text('#maint-form'), /not booked until we confirm/i);
+  assert.ok(app.$('#maint-date').min > new Date(Date.now() - 86400000).toISOString().slice(0, 10));
+  app.type('#maint-name', 'Test Customer');
+  app.type('#maint-phone', '7205550123');
+  app.type('#maint-date', '2020-01-01');
+  app.click('#maint-submit');
+  assert.equal(app.requests.length, 0);
+  assert.equal(app.$('#maint-date').getAttribute('aria-invalid'), 'true');
+});

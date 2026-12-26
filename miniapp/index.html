@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Phoenix Electric</title>
   <script src="https://telegram.org/js/telegram-web-app.js?59"></script>
   <link rel="stylesheet" href="style.css">
@@ -60,7 +60,7 @@
           <span class="btn-icon">&#128172;</span>
           <span class="btn-text">
             <strong>Ask a Question</strong>
-            <small>Chat with us — estimates, scheduling, anything</small>
+            <small>Quick answers from our automated assistant</small>
           </span>
           <span class="btn-arrow">&rsaquo;</span>
         </button>
@@ -82,12 +82,12 @@
     <!-- SERVICE REQUEST SCREEN -->
     <div id="screen-service-request" class="screen">
       <div class="screen-header">
-        <button class="back-btn" onclick="navigateTo('home')">&larr;</button>
+        <button class="back-btn" aria-label="Back to home" onclick="navigateTo('home')">&larr;</button>
         <h2>Request Service</h2>
       </div>
       <div class="screen-body">
-        <div class="form-group">
-          <label>What do you need?</label>
+        <div class="form-group" id="service-category-group">
+          <span class="group-label">What do you need?</span>
           <div class="category-grid">
             <button class="cat-btn" data-cat="lighting" onclick="selectCategory(this)">
               <span class="cat-icon">&#128161;</span>
@@ -115,22 +115,26 @@
             </button>
           </div>
         </div>
-        <div class="form-group">
-          <label>How urgent is this?</label>
+        <div class="form-group" id="service-urgency-group">
+          <span class="group-label">How urgent is this?</span>
           <div class="urgency-row">
             <button class="urgency-btn" data-urgency="emergency" onclick="selectUrgency(this)">
               <span class="urgency-dot emergency"></span> Emergency
             </button>
-            <button class="urgency-btn" data-urgency="soon" onclick="selectUrgency(this)">
+            <button class="urgency-btn" data-urgency="this_week" onclick="selectUrgency(this)">
               <span class="urgency-dot soon"></span> This Week
             </button>
             <button class="urgency-btn" data-urgency="flexible" onclick="selectUrgency(this)">
               <span class="urgency-dot flexible"></span> Flexible
             </button>
           </div>
+          <p id="emergency-note" class="notice danger" role="alert" hidden>
+            Smoke, fire, sparks or a shock? Get to safety and call <a href="tel:911">911</a> first.
+            Then call us now at <a href="tel:+17209550284">(720) 955-0284</a>.
+          </p>
         </div>
-        <div class="form-group">
-          <label>Property Type</label>
+        <div class="form-group" id="service-property-group">
+          <span class="group-label">Property Type</span>
           <div class="urgency-row">
             <button class="urgency-btn" data-prop="residential" onclick="selectProperty(this)">
               &#127968; Residential
@@ -141,40 +145,42 @@
           </div>
         </div>
         <div class="form-group">
-          <label>Tell us more (optional)</label>
-          <textarea id="service-notes" placeholder="Describe the issue or what you need done..." rows="3"></textarea>
+          <label for="service-notes">Tell us more (optional)</label>
+          <textarea id="service-notes" maxlength="2000" placeholder="Describe the issue or what you need done..." rows="3"></textarea>
         </div>
         <div class="form-group">
-          <label>Your Name</label>
-          <input type="text" id="service-name" placeholder="Full name">
+          <label for="service-name">Your Name</label>
+          <input type="text" id="service-name" maxlength="100" autocomplete="name" placeholder="Full name">
         </div>
         <div class="form-group">
-          <label>Phone Number</label>
-          <input type="tel" id="service-phone" placeholder="(720) 555-0000">
+          <label for="service-phone">Phone Number</label>
+          <input type="tel" id="service-phone" maxlength="30" autocomplete="tel" inputmode="tel" placeholder="(720) 555-0000">
         </div>
         <div class="form-group">
-          <label>Address</label>
-          <input type="text" id="service-address" placeholder="Street address, city">
-          <button class="location-btn" onclick="shareLocation()">
+          <label for="service-address">Address</label>
+          <input type="text" id="service-address" maxlength="200" autocomplete="street-address" placeholder="Street address, city">
+          <button type="button" class="location-btn" onclick="shareLocation()">
             &#128205; Use My Location
           </button>
+          <p id="location-note" class="helper-text" role="status"></p>
         </div>
-        <button class="submit-btn" onclick="submitServiceRequest()">
+        <button id="service-submit" class="submit-btn" onclick="submitServiceRequest()">
           Submit Request &#10148;
         </button>
+          <div class="send-status" role="status" aria-live="polite" hidden></div>
       </div>
     </div>
 
     <!-- GENERATOR SIZING SCREEN -->
     <div id="screen-generator-sizing" class="screen">
       <div class="screen-header">
-        <button class="back-btn" onclick="navigateTo('home')">&larr;</button>
+        <button class="back-btn" aria-label="Back to home" onclick="navigateTo('home')">&larr;</button>
         <h2>Size My Generator</h2>
       </div>
       <div class="screen-body">
-        <p class="section-intro">Answer a few questions and we'll recommend the perfect Generac Guardian for your home.</p>
-        <div class="form-group">
-          <label>Home Size (approx. sq ft)</label>
+        <p class="section-intro">Answer a few questions to get an estimated Generac size. A licensed electrician must confirm it before you buy.</p>
+        <div class="form-group" id="sizing-size-group">
+          <span class="group-label">Home Size (approx. sq ft)</span>
           <div class="size-options">
             <button class="size-btn" data-sqft="1500" onclick="selectSize(this)">Under 1,500</button>
             <button class="size-btn" data-sqft="2000" onclick="selectSize(this)">1,500 – 2,500</button>
@@ -184,7 +190,7 @@
           </div>
         </div>
         <div class="form-group">
-          <label>What must stay on during an outage?</label>
+          <span class="group-label">What must stay on during an outage?</span>
           <p class="helper-text">Select all that apply — we'll calculate your load.</p>
           <div class="circuit-grid">
             <label class="circuit-item"><input type="checkbox" value="3500" data-label="Central AC (3-ton)"> <span class="circuit-check"></span> Central A/C</label>
@@ -208,7 +214,7 @@
           </div>
         </div>
         <div class="form-group">
-          <label>Coverage Preference</label>
+          <span class="group-label">Coverage Preference</span>
           <div class="urgency-row">
             <button class="urgency-btn" data-coverage="essential" onclick="selectCoverage(this)">
               Essentials Only
@@ -221,33 +227,45 @@
             </button>
           </div>
         </div>
-        <button class="submit-btn gold-btn" onclick="calculateGenerator()">
-          &#9879; Calculate My Generator
-        </button>
+        <div class="form-group" id="sizing-calc-group">
+          <button id="calculate-btn" class="submit-btn gold-btn" onclick="calculateGenerator()">
+            &#9879; Estimate My Size
+          </button>
+        </div>
         <!-- RESULTS -->
         <div id="sizing-results" class="results-panel" style="display:none;">
           <div class="result-header">
-            <h3>Your Recommendation</h3>
+            <h3>Your Estimate</h3>
             <div id="load-summary" class="load-summary"></div>
+          </div>
+          <div id="sizing-estimate-note" class="notice">
+            <p><strong>This is an estimate. A licensed electrician must confirm the size</strong> before you buy or install a generator.</p>
+            <p id="sizing-lights-only" hidden><strong>You did not pick any items to keep on,</strong> so this only covers a small allowance for your home's size. Pick items above, such as A/C, heat or a range, for a useful estimate.</p>
+            <p>Not counted here: altitude, natural gas or propane, the extra power motors need to start, and the size of your electrical panel.</p>
+          </div>
+          <div id="sizing-too-big" class="gen-card recommended" style="display:none;">
+            <div class="gen-model">Larger than this tool covers</div>
+            <div class="gen-detail">What you picked adds up to more than the biggest size listed here, so we will not guess. Send your details and an electrician will size it with you.</div>
           </div>
           <div id="recommended-gen" class="gen-card recommended"></div>
           <div id="alt-gen" class="gen-card alt"></div>
-          <div class="package-breakdown">
+          <div id="package-breakdown" class="package-breakdown">
             <h4>Typical Installation Package</h4>
             <div id="package-items"></div>
             <div id="package-total" class="package-total"></div>
           </div>
           <div class="form-group" style="margin-top:20px;">
-            <label>Your Name</label>
-            <input type="text" id="gen-name" placeholder="Full name">
+            <label for="gen-name">Your Name</label>
+            <input type="text" id="gen-name" maxlength="100" autocomplete="name" placeholder="Full name">
           </div>
           <div class="form-group">
-            <label>Phone Number</label>
-            <input type="tel" id="gen-phone" placeholder="(720) 555-0000">
+            <label for="gen-phone">Phone Number</label>
+            <input type="tel" id="gen-phone" maxlength="30" autocomplete="tel" inputmode="tel" placeholder="(720) 555-0000">
           </div>
-          <button class="submit-btn" onclick="submitGeneratorLead()">
+          <button id="gen-submit" class="submit-btn" onclick="submitGeneratorLead()">
             Request My Quote &#10148;
           </button>
+          <div class="send-status" role="status" aria-live="polite" hidden></div>
         </div>
       </div>
     </div>
@@ -255,80 +273,98 @@
     <!-- MAINTENANCE SCREEN -->
     <div id="screen-maintenance" class="screen">
       <div class="screen-header">
-        <button class="back-btn" onclick="navigateTo('home')">&larr;</button>
+        <button class="back-btn" aria-label="Back to home" onclick="navigateTo('home')">&larr;</button>
         <h2>Generator Maintenance</h2>
       </div>
       <div class="screen-body">
         <p class="section-intro">Keep your Generac running strong. Select a service below.</p>
+        <div class="form-group" id="maint-service-group">
         <div class="maint-list">
-          <div class="maint-card" onclick="selectMaintService('annual')">
-            <div class="maint-info">
+          <button type="button" class="maint-card" data-service="annual" aria-pressed="false" onclick="selectMaintService(this)">
+            <span class="maint-info">
               <strong>Annual Maintenance Service</strong>
-              <p>Oil change, filter, spark plugs, full inspection</p>
-            </div>
-            <div class="maint-price">$253.62</div>
-          </div>
-          <div class="maint-card" onclick="selectMaintService('battery')">
-            <div class="maint-info">
+              <small>Oil change, filter, spark plugs, full inspection</small>
+            </span>
+            <span class="maint-price">$253.62</span>
+          </button>
+          <button type="button" class="maint-card" data-service="battery" aria-pressed="false" onclick="selectMaintService(this)">
+            <span class="maint-info">
               <strong>Battery Replacement</strong>
-              <p>Replace generator starting battery</p>
-            </div>
-            <div class="maint-price">$167.29</div>
-          </div>
-          <div class="maint-card" onclick="selectMaintService('wifi')">
-            <div class="maint-info">
+              <small>Replace generator starting battery</small>
+            </span>
+            <span class="maint-price">$167.29</span>
+          </button>
+          <button type="button" class="maint-card" data-service="wifi" aria-pressed="false" onclick="selectMaintService(this)">
+            <span class="maint-info">
               <strong>WiFi Module Installation</strong>
-              <p>Remote monitoring via Generac Mobile Link</p>
-            </div>
-            <div class="maint-price">$303.21</div>
-          </div>
-          <div class="maint-card" onclick="selectMaintService('load-shed')">
-            <div class="maint-info">
+              <small>Remote monitoring via Generac Mobile Link</small>
+            </span>
+            <span class="maint-price">$303.21</span>
+          </button>
+          <button type="button" class="maint-card" data-service="load-shed" aria-pressed="false" onclick="selectMaintService(this)">
+            <span class="maint-info">
               <strong>Load Shedding Module</strong>
-              <p>Smart load management for smaller generators</p>
-            </div>
-            <div class="maint-price">$684.82</div>
-          </div>
-          <div class="maint-card" onclick="selectMaintService('warranty')">
-            <div class="maint-info">
+              <small>Smart load management for smaller generators</small>
+            </span>
+            <span class="maint-price">$684.82</span>
+          </button>
+          <button type="button" class="maint-card" data-service="warranty" aria-pressed="false" onclick="selectMaintService(this)">
+            <span class="maint-info">
               <strong>Extended Warranty Processing</strong>
-              <p>Extend your Generac coverage</p>
-            </div>
-            <div class="maint-price">$105.00</div>
-          </div>
-          <div class="maint-card" onclick="selectMaintService('repair')">
-            <div class="maint-info">
+              <small>Extend your Generac coverage</small>
+            </span>
+            <span class="maint-price">$105.00</span>
+          </button>
+          <button type="button" class="maint-card" data-service="repair" aria-pressed="false" onclick="selectMaintService(this)">
+            <span class="maint-info">
               <strong>Repair / Troubleshooting</strong>
-              <p>Generator not running? We'll diagnose it.</p>
-            </div>
-            <div class="maint-price">Call for quote</div>
-          </div>
+              <small>Generator not running? We'll diagnose it.</small>
+            </span>
+            <span class="maint-price">Call for quote</span>
+          </button>
+        </div>
         </div>
         <div id="maint-form" style="display:none;" class="maint-form-section">
           <h3 id="maint-service-name"></h3>
+          <p class="helper-text">Tell us what suits you. Your visit is not booked until we confirm a time with you.</p>
           <div class="form-group">
-            <label>Your Name</label>
-            <input type="text" id="maint-name" placeholder="Full name">
+            <label for="maint-name">Your Name</label>
+            <input type="text" id="maint-name" maxlength="100" autocomplete="name" placeholder="Full name">
           </div>
           <div class="form-group">
-            <label>Phone Number</label>
-            <input type="tel" id="maint-phone" placeholder="(720) 555-0000">
+            <label for="maint-phone">Phone Number</label>
+            <input type="tel" id="maint-phone" maxlength="30" autocomplete="tel" inputmode="tel" placeholder="(720) 555-0000">
           </div>
           <div class="form-group">
-            <label>Generator Model (if known)</label>
-            <input type="text" id="maint-model" placeholder="e.g., Guardian 22kW">
+            <label for="maint-model">Generator Model (if known)</label>
+            <input type="text" id="maint-model" maxlength="100" placeholder="e.g., Guardian 22kW">
           </div>
           <div class="form-group">
-            <label>Address</label>
-            <input type="text" id="maint-address" placeholder="Service address">
+            <label for="maint-address">Address</label>
+            <input type="text" id="maint-address" maxlength="200" autocomplete="street-address" placeholder="Service address">
+          </div>
+          <div class="field-row">
+            <div class="form-group">
+              <label for="maint-date">Best day (optional)</label>
+              <input type="date" id="maint-date">
+            </div>
+            <div class="form-group">
+              <label for="maint-time">Time of day</label>
+              <select id="maint-time">
+                <option value="">No preference</option>
+                <option value="morning">Morning</option>
+                <option value="afternoon">Afternoon</option>
+              </select>
+            </div>
           </div>
           <div class="form-group">
-            <label>Notes (optional)</label>
-            <textarea id="maint-notes" placeholder="Any details about the issue..." rows="2"></textarea>
+            <label for="maint-notes">Notes (optional)</label>
+            <textarea id="maint-notes" maxlength="2000" placeholder="Any details about the issue..." rows="2"></textarea>
           </div>
-          <button class="submit-btn" onclick="submitMaintRequest()">
-            Book Service &#10148;
+          <button id="maint-submit" class="submit-btn" onclick="submitMaintRequest()">
+            Request Booking &#10148;
           </button>
+          <div class="send-status" role="status" aria-live="polite" hidden></div>
         </div>
       </div>
     </div>
@@ -336,7 +372,7 @@
     <!-- ABOUT SCREEN -->
     <div id="screen-about" class="screen">
       <div class="screen-header">
-        <button class="back-btn" onclick="navigateTo('home')">&larr;</button>
+        <button class="back-btn" aria-label="Back to home" onclick="navigateTo('home')">&larr;</button>
         <h2>About Phoenix Electric</h2>
       </div>
       <div class="screen-body">
@@ -354,8 +390,7 @@
         </div>
         <div class="about-card">
           <h3>&#128222; Contact</h3>
-          <p><strong>Phone:</strong> (720) 955-0284</p>
-          <p><strong>Office Manager:</strong> Stephanie Mowbray</p>
+          <p><strong>Phone:</strong> <a href="tel:+17209550284">(720) 955-0284</a></p>
           <p><strong>Team:</strong> 18 field electricians</p>
         </div>
         <div class="about-services">
@@ -378,30 +413,34 @@
       </div>
     </div>
 
-    <!-- SUCCESS SCREEN -->
     <!-- CHAT SCREEN -->
     <div id="screen-chat" class="screen">
       <div class="screen-header">
-        <button class="back-btn" onclick="navigateTo('home')">&larr;</button>
+        <button class="back-btn" aria-label="Back to home" onclick="navigateTo('home')">&larr;</button>
         <h2>Ask Phoenix Electric</h2>
       </div>
       <div class="screen-body chat-body">
-        <div id="chat-messages" class="chat-messages">
-          <div class="chat-bubble ai">Hi! Ask us about service, estimates, scheduling, or your generator — a real person reviews anything we can't answer.</div>
+        <div id="chat-messages" class="chat-messages" role="log" aria-live="polite">
+          <div class="chat-bubble ai">Hi! I'm Phoenix Electric's automated assistant. Ask me about our services or your generator. I can't book visits or give prices. For those, send a request or call (720) 955-0284.</div>
         </div>
         <div id="chat-typing" class="chat-typing" style="display:none;">Phoenix is typing&hellip;</div>
+        <button id="chat-to-request" type="button" class="location-btn" onclick="chatToRequest()" hidden>
+          Turn this into a service request
+        </button>
         <div class="chat-input-row">
-          <input type="text" id="chat-input" placeholder="Type your question..." autocomplete="off" enterkeyhint="send" />
-          <button id="chat-send" class="chat-send-btn" onclick="sendChatMessage()">&#10148;</button>
+          <input type="text" id="chat-input" aria-label="Your question" maxlength="1000" placeholder="Type your question..." autocomplete="off" enterkeyhint="send" />
+          <button id="chat-send" aria-label="Send question" class="chat-send-btn" onclick="sendChatMessage()">&#10148;</button>
         </div>
       </div>
     </div>
 
+    <!-- SUCCESS SCREEN -->
     <div id="screen-success" class="screen">
       <div class="success-content">
         <div class="success-icon">&#10004;</div>
-        <h2>Request Submitted!</h2>
-        <p id="success-message">We'll be in touch shortly.</p>
+        <h2>Request Received</h2>
+        <p id="success-message"></p>
+        <p id="success-reference" class="reference"></p>
         <button class="action-btn primary" onclick="navigateTo('home')" style="margin-top:30px;">
           <span class="btn-text"><strong>Back to Home</strong></span>
         </button>
@@ -410,6 +449,7 @@
   </div>
   <script src="config.js"></script>
   <script src="design-system.js"></script>
+  <script src="sizing.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

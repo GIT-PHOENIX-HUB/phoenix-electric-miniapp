@@ -1,78 +1,67 @@
 # Phoenix Electric Mini App — Deployment Guide
 
+> These are instructions for a person. Nothing in this repo deploys anything.
+> Host names, addresses and chat IDs are placeholders on purpose: this repo is public.
+
 ## Architecture
 ```
-Customer taps link or bot menu
+Customer taps a bot button, link or menu
         ↓
-Telegram opens Mini App WebView
+Telegram opens the app: https://echo.phoenixelectric.life/miniapp/
+  (static files only)
         ↓
-https://echo.phoenixelectric.life/miniapp/index.html
-  (static files: index.html, style.css, app.js)
+Customer sends a form or a question
         ↓
-Customer fills form → Submit
+POST /api/miniapp/submit or /api/miniapp/chat
         ↓
-POST /api/miniapp/submit
-  (handled by gateway Express server)
+phoenix-echo-bot checks the Telegram signature and the details
         ↓
-Gateway formats message → Telegram Bot API
-        ↓
-Shane receives formatted notification in DM
-  (chat_id: 8357341666)
+Phoenix runtime intake, then a receipt back to the customer
+  (and a staff note in Telegram, if that is switched on)
 ```
 
-## File Manifest
-
-| File | Destination on VPS | Purpose |
-|------|-------------------|---------|
-| index.html | /opt/phoenix-echo-gateway/miniapp/ | App UI |
-| style.css | /opt/phoenix-echo-gateway/miniapp/ | Phoenix theme |
-| app.js | /opt/phoenix-echo-gateway/miniapp/ | Frontend logic |
-| server-handler.js | Integrate into gateway | API + notifications |
-| bot-commands.js | Integrate into gateway | Bot command responses |
-
-## Step 1: Create directory and upload files
+## Step 1: Upload the app files
+All six are needed: `index.html`, `style.css`, `config.js`, `design-system.js`, `sizing.js`, `app.js`.
 ```bash
-ssh phoenix@93.188.161.80
+# On the server
 sudo mkdir -p /opt/phoenix-echo-gateway/miniapp
-sudo chown phoenix:phoenix /opt/phoenix-echo-gateway/miniapp
 
-# From Mac:
-scp index.html style.css app.js \
-  phoenix@93.188.161.80:/opt/phoenix-echo-gateway/miniapp/
+# From this repo's miniapp/ folder
+scp index.html style.css config.js design-system.js sizing.js app.js \
+  <user>@<server>:/opt/phoenix-echo-gateway/miniapp/
 ```
 
-## Step 2: Add Nginx location block
+## Step 2: Nginx
 ```nginx
 # Inside the existing server block for echo.phoenixelectric.life
-location /miniapp {
-    alias /opt/phoenix-echo-gateway/miniapp;
+location /miniapp/ {
+    alias /opt/phoenix-echo-gateway/miniapp/;
     index index.html;
-    try_files $uri $uri/ /miniapp/index.html;
-    add_header Access-Control-Allow-Origin "https://web.telegram.org" always;
-    location ~* \.(css|js|png|jpg|gif|ico|svg)$ {
-        expires 1h;
-        add_header Cache-Control "public";
-    }
 }
+location = /miniapp { return 301 /miniapp/$is_args$args; }
 location /api/miniapp/ {
-    proxy_pass http://127.0.0.1:3000;
+    proxy_pass http://127.0.0.1:18790;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 60s;
 }
 ```
+`Host` and `X-Forwarded-Proto` matter: the bot uses them to accept only its own address.
 ```bash
 sudo nginx -t && sudo systemctl reload nginx
 ```
+This Nginx block has not been run by the person who wrote it. Check it on the server first.
 
-## Step 3: Integrate server-handler.js + bot-commands.js into gateway
+## Step 3: Switch on the bot side
+Follow `runbooks/channels/MINI-APP.md` in `phoenix-echo-bot`.
 
 ## Step 4: BotFather setup (see BOTFATHER_SETUP.md)
 
 ## Step 5: Test
-1. Browser: https://echo.phoenixelectric.life/miniapp/
-2. Telegram: Open @PhoenixEchoBot → tap menu button
+1. Browser: https://echo.phoenixelectric.life/miniapp/ opens. Sending says to use Telegram. That is right.
+2. Telegram: Open @PhoenixEchoBot → tap menu button → send one test request → a receipt appears.
 3. Deep link: https://t.me/PhoenixEchoBot?startapp=generator
 
 ## Direct Links
@@ -81,6 +70,7 @@ Main App:      https://t.me/PhoenixEchoBot?startapp
 Generator:     https://t.me/PhoenixEchoBot?startapp=generator
 Service:       https://t.me/PhoenixEchoBot?startapp=service
 Maintenance:   https://t.me/PhoenixEchoBot?startapp=maintenance
+Question:      https://t.me/PhoenixEchoBot?startapp=question
 ```
 
 ## Security

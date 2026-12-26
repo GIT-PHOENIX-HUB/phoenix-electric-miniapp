@@ -5,7 +5,6 @@ import vm from 'node:vm';
 
 const appSource = readFileSync(new URL('../miniapp/app.js', import.meta.url), 'utf8');
 const cssSource = readFileSync(new URL('../miniapp/style.css', import.meta.url), 'utf8');
-const serverSource = readFileSync(new URL('../miniapp/server-handler.js', import.meta.url), 'utf8');
 
 test('private-mode chat sessions remain stable in module memory', () => {
   const start = appSource.indexOf('let inMemoryChatSessionId');
@@ -29,18 +28,11 @@ test('private-mode chat sessions remain stable in module memory', () => {
   assert.deepEqual(new Set(context.sessionIds).size, 1);
 });
 
-test('chat POST and canonical gateway handler require Telegram init data', () => {
+test('chat POST carries Telegram init data', () => {
+  // The other half, refusing a request without it, is tested in phoenix-echo-bot.
   assert.match(
     appSource,
     /'X-Telegram-Init-Data':\s*tg\.initData\s*\|\|\s*''/
-  );
-  assert.match(
-    serverSource,
-    /app\.use\(\s*\[\s*'\/api\/miniapp\/submit',\s*'\/api\/miniapp\/chat'\s*\],\s*requireTelegramMiniAppAuth\s*\)/s
-  );
-  assert.match(
-    serverSource,
-    /requireTelegramMiniAppAuth[\s\S]*validateTelegramInitData\(initData,\s*BOT_TOKEN\)[\s\S]*res\.status\(403\)/
   );
 });
 

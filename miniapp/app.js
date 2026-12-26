@@ -48,8 +48,12 @@ const { dangerLevel, SAFETY_FIRST, IF_NOW, DANGER_LINE } = window.PHOENIX_DANGER
   DANGER_LINE: 'In danger? Leave and call 911. / ¿En peligro? Salga y llame al 911.'
 };
 const looksLikeEmergency = (value) => dangerLevel(value) === 'certain';
-/** Every box a customer can type in on the maintenance form, the generator model too. */
-const maintenanceWords = () => `${inputValue('maint-model')}\n${inputValue('maint-notes')}`;
+// Every box where a customer may describe something, on each form. Names and phone numbers are
+// left out: a surname such as Sparks or Burns is not a warning sign, and the rules cannot tell
+// a bare name from a message. The generator sizing form has only a name and a phone number.
+const serviceWords = () => `${inputValue('service-notes')}\n${inputValue('service-address')}`;
+const maintenanceWords = () => `${inputValue('maint-model')}\n${inputValue('maint-notes')}\n${inputValue('maint-address')}`;
+const warningFor = (level) => ({ certain: SAFETY_FIRST, possible: IF_NOW })[level] || '';
 
 /** Show a typed-words warning in `id`: the full one, the short one, or none. `always` is for the Emergency button. */
 function showDangerNote(id, level, always = false) {
@@ -133,7 +137,7 @@ function selectUrgency(btn) {
 
 /** Show the 911 notice as soon as the customer picks Emergency or types danger words. */
 function updateEmergencyNotes() {
-  showDangerNote('emergency-note', dangerLevel(inputValue('service-notes')), state.urgency === 'emergency');
+  showDangerNote('emergency-note', dangerLevel(serviceWords()), state.urgency === 'emergency');
   showDangerNote('maint-emergency-note', dangerLevel(maintenanceWords()));
 }
 
@@ -265,8 +269,8 @@ function submitServiceRequest() {
     data,
     button: byId('service-submit'),
     fields: SERVICE_FIELDS,
-    emergency: data.urgency === 'emergency' || looksLikeEmergency(data.notes),
-    possible: dangerLevel(data.notes) === 'possible',
+    emergency: data.urgency === 'emergency' || looksLikeEmergency(serviceWords()),
+    possible: dangerLevel(serviceWords()) === 'possible',
     success: 'We have your request. Phoenix Electric will contact you to follow up.'
   });
 }
@@ -723,15 +727,16 @@ async function sendChatMessage(again) {
   const message = again || input.value.trim();
   if (!message || sendBtn.disabled) return;
   if (!tg.initData) {
-    if (looksLikeEmergency(message)) appendChatBubble(SAFETY_FIRST, 'ai error');
+    if (warningFor(dangerLevel(message))) appendChatBubble(warningFor(dangerLevel(message)), 'ai error');
     appendChatBubble(`Chat needs to be opened from our Telegram bot's menu. You can also call us at ${PHONE}.`, 'ai error');
     return;
   }
 
   const question = appendChatBubble(message, 'user');
   byId('chat-to-request').hidden = false;
-  // Shown before anything is sent, so it does not wait for the server.
-  if (looksLikeEmergency(message) && !again) appendChatBubble(SAFETY_FIRST, 'ai error');
+  // Shown before anything is sent, so it does not wait for the server: the full warning or the short one.
+  const warning = warningFor(dangerLevel(message));
+  if (warning && !again) appendChatBubble(warning, 'ai error');
   if (!again || input.value.trim() === again) input.value = '';
   sendBtn.disabled = true;
   byId('chat-typing').style.display = 'block';
@@ -741,11 +746,11 @@ async function sendChatMessage(again) {
 
   const reply = answer.status === 200 && answer.body?.success === true && answer.body.data?.response;
   if (reply) {
-    appendChatBubble(String(reply), 'ai');
+    // The bot starts its answer with the same warning. It is on screen already, so it is not shown twice.
+    const said = [SAFETY_FIRST, IF_NOW].reduce((text, shown) => (warning && text.startsWith(shown) ? text.slice(shown.length).trim() : text), String(reply));
+    if (said) appendChatBubble(said, 'ai');
   } else {
     if (!input.value) input.value = message;
-    // No answer came, so the short warning the answer would have started with is shown here.
-    if (dangerLevel(message) === 'possible' && !again) appendChatBubble(IF_NOW, 'ai error');
     const failure = appendChatBubble(chatFailure(answer.status), 'ai error');
     addChatActions(failure, question, message, answer.status);
   }
@@ -824,7 +829,7 @@ document.querySelectorAll('input, textarea, select').forEach((field) => {
     if (field.hasAttribute('aria-invalid')) setError(field, '');
   });
 });
-for (const id of ['service-notes', 'maint-notes', 'maint-model']) byId(id).addEventListener('input', updateEmergencyNotes);
+for (const id of ['service-notes', 'service-address', 'maint-notes', 'maint-model', 'maint-address']) byId(id).addEventListener('input', updateEmergencyNotes);
 byId('chat-input').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.isComposing) {
     e.preventDefault();

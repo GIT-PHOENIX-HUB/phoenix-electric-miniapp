@@ -135,3 +135,43 @@ test('possible danger in the chat with no answer from the server still shows the
   await app.until(() => !app.$('#chat-send').disabled);
   inBothLanguages(app.text('#chat-messages'));
 });
+
+// ── Copilot's review of the third-review fixes ──
+test('danger typed in an address box shows the warning on both forms; a surname in the name box does not', async (t) => {
+  const app = await open(t, 'service-request');
+  app.type('#service-address', '12 Example St, the garage is on fire');
+  assert.equal(app.shown('#emergency-note'), true);
+  app.type('#service-address', '12345 E Smoky Hill Rd, Aurora');
+  assert.equal(app.shown('#emergency-note'), false);
+  app.type('#service-name', 'Tom Sparks');
+  assert.equal(app.shown('#emergency-note'), false);
+  assert.equal(app.shown('#emergency-note-look'), false);
+  app.window.eval("navigateTo('maintenance')");
+  app.click('[data-service="annual"]');
+  app.type('#maint-address', 'smoke coming from the generator at 12 Example St');
+  assert.equal(app.shown('#maint-emergency-note'), true);
+});
+
+test('possible danger in the chat shows the short warning before the answer comes, and only once', async (t) => {
+  let release;
+  const app = await open(t, 'chat', {
+    server: () => new Promise((done) => { release = () => done({ status: 200, body: { success: true, data: { response: `${app.window.PHOENIX_DANGER.IF_NOW}\n\nThe answer.` } } }); })
+  });
+  app.type('#chat-input', 'basement is flooding');
+  app.click('#chat-send');
+  await app.until(() => Boolean(release), 'the request');
+  inBothLanguages(app.text('#chat-messages .error'));
+  release();
+  await app.until(() => /The answer\./.test(app.text('#chat-messages')));
+  assert.equal(app.text('#chat-messages').split('If this is happening now').length, 2, 'shown once');
+});
+
+test('certain danger in the chat: the full warning is not repeated when the answer comes', async (t) => {
+  const app = await open(t, 'chat', {
+    server: () => ({ status: 200, body: { success: true, data: { response: `${app.window.PHOENIX_DANGER.SAFETY_FIRST}\n\nThe answer.` } } })
+  });
+  app.type('#chat-input', 'the gas line is leaking');
+  app.click('#chat-send');
+  await app.until(() => /The answer\./.test(app.text('#chat-messages')));
+  assert.equal(app.text('#chat-messages').split('Leave the area now').length, 2, 'shown once');
+});

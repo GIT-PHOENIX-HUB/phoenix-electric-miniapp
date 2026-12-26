@@ -781,10 +781,10 @@ function addChatActions(failure, question, message, status) {
 
 function chatFailure(status) {
   if (status === 401) {
-    return `Your Telegram sign-in ran out. Please close this app and open it again, or call us at ${PHONE}.`;
+    return `Your Telegram sign-in ran out. Please close this app and open it again, or call us at ${PHONE}.\n\n${DANGER_LINE}`;
   }
   if (status === 429) return `That was a lot of questions at once. Please wait a minute, or call us at ${PHONE}.\n\n${DANGER_LINE}`;
-  return `We couldn't answer right now. You can try again, or call us at ${PHONE}.`;
+  return `We couldn't answer right now. You can try again, or call us at ${PHONE}.\n\n${DANGER_LINE}`;
 }
 
 // Carry the customer's own words into a request, so they do not type it twice.

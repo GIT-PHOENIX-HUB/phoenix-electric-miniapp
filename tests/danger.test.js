@@ -175,3 +175,24 @@ test('certain danger in the chat: the full warning is not repeated when the answ
   await app.until(() => /The answer\./.test(app.text('#chat-messages')));
   assert.equal(app.text('#chat-messages').split('Leave the area now').length, 2, 'shown once');
 });
+
+test('every failure text in a chat bubble carries the 911 line, once, in both languages', async (t) => {
+  const failures = [
+    () => ({ status: 401, body: {} }),
+    () => ({ status: 429, body: {} }),
+    () => ({ status: 502, body: {} }),
+    () => ({ status: 200, body: '<html>' }),
+    () => { throw new TypeError('Failed to fetch'); },
+    () => new Promise(() => {})
+  ];
+  for (const server of failures) {
+    const app = await open(t, 'chat', { server });
+    const { DANGER_LINE } = app.window.PHOENIX_DANGER;
+    app.type('#chat-input', 'do you install ev chargers');
+    app.click('#chat-send');
+    await app.until(() => app.window.document.querySelector('.chat-bubble.error'), 'the failure text');
+    const bubble = app.$('.chat-bubble.error').textContent;
+    assert.equal(bubble.split(DANGER_LINE).length, 2, bubble);
+    assert.match(bubble, /441-7499/);
+  }
+});

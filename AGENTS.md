@@ -1,0 +1,24 @@
+# Rules for agents working in this repo
+
+This is what Phoenix Electric's customers see. It is public, and so is the repo.
+
+## Hard rules
+- Never commit customer data, keys, tokens, internal addresses, private prices or staff details.
+- No deletion. Move a replaced file to `archive/<name>-<date>/` with a short README saying why.
+- No force push, no direct commits to `main`. Open a draft pull request; Shane decides merges.
+- Never deploy or message a real person from here.
+
+## What the app must never do
+- Say a request was received unless the bot returned a receipt. `tg.sendData` gives no result and does
+  nothing unless the app was opened from a chat keyboard button, so it is never proof.
+- Show a generator size without saying a licensed electrician must confirm it.
+- Invent a sizing rule. Add a missing one to the list in `BUILD_DOC.md` instead.
+- Call a visit booked. Staff confirm bookings.
+- Lose what the customer typed when sending fails.
+
+## Working here
+- Node 22. `npm ci`, then `npm run check`. Write the failing test first.
+- `tests/helpers/app.js` opens the real page with a stand-in Telegram and server.
+- `contract/submissions.json` is what the bot expects. Change it together with
+  `tests/fixtures/miniapp-submissions.json` in phoenix-echo-bot, then run `npm run test:fit`.
+- New files in `miniapp/` must also be added to the upload list in `miniapp/DEPLOYMENT.md`.

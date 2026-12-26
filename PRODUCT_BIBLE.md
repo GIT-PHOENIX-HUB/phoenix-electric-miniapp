@@ -1,6 +1,10 @@
 # Product Bible — phoenix-electric-miniapp
 **Owner:** GIT-PHOENIX-HUB | **Last Updated:** 2026-03-27
 
+> **Out of date in places (note added 2026-12-25).** The Command App was removed from this repo in
+> March 2026 and has its own. `server-handler.js` and `bot-commands.js` now live in `phoenix-echo-bot`.
+> For the current state read `README.md` and `BUILD_DOC.md`.
+
 ## Purpose
 This repo houses two customer-facing Phoenix Electric applications: the **Phoenix Mini App** (Telegram Mini App for customer service requests, generator sizing, and maintenance booking) and the **Phoenix Command App** (React/TypeScript internal management interface for field technicians). The mini app serves customers directly through the Telegram bot channel; the command app serves Phoenix Electric employees — primarily field technicians — for time tracking, daily log submission, and AI-assisted queries.
 

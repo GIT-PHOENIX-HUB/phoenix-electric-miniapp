@@ -1,83 +1,57 @@
-# Build Doc — phoenix-electric-miniapp
-**Owner:** GIT-PHOENIX-HUB | **Last Updated:** 2026-03-27
+# Build Doc: phoenix-electric-miniapp
+**Owner:** GIT-PHOENIX-HUB | **Last Updated:** 2026-12-25
 
-## Objectives
+"Done" below means built and tested on branch `claude/miniapp-buildout`. Nothing here is live until
+Shane merges and deploys it.
 
-1. Complete the JSX-to-TSX migration in the command app — remove legacy `main.jsx` and `App.jsx` so there is a single canonical entry point.
-2. Move Azure OIDC client ID and tenant ID out of hardcoded fallback strings and into environment-only configuration.
-3. Establish a test framework for the command app (at minimum, smoke tests for auth flow and API client).
-4. Connect the mini app to the live Phoenix gateway and validate the full customer submission flow end-to-end.
-5. Deploy the command app to Azure Static Web Apps with CI/CD from this repo.
+## Mini app
 
-## End State
+| Objective | State |
+|---|---|
+| Test setup | Done: `npm test`, plus `test:fit` and `test:layout` |
+| Service request, generator sizing, maintenance booking, ask a question | Done |
+| Customer intake | Done: shared contact details, and a chat that becomes a request |
+| Input checks, clear errors, retry | Done |
+| Phone layout | Done: checked in Chromium at 320 and 390 wide, dark and light. Not checked on a real phone |
+| Customer request → gateway → runtime | Done against a stand-in runtime |
+| Telegram notification to staff | Built in the bot, switched off until a chat ID is set |
+| Move `server-handler.js` and `bot-commands.js` to the gateway repo | Done; old copies are in `archive/` |
+| CI on pull requests | Done: `.github/workflows/ci.yml` |
+| Agent rules | Done: `AGENTS.md`, `CLAUDE.md` |
+| Live on the server, connected to the live gateway | **Needs Shane** |
 
-**Mini App (miniapp/):** Fully deployed to `echo.phoenixelectric.life/miniapp/`. Customer service requests, generator leads, and maintenance bookings submit successfully to the gateway and relay formatted notifications to the Phoenix Electric Telegram channel. BotFather configuration is complete with all menu commands active.
+## Command app
 
-**Command App (phoenix-command-app/):** Clean TypeScript-only codebase (no JSX legacy files). Deployed to Azure Static Web Apps. OIDC login via Azure AD works in production. Time clock, daily log, and AI query screens are functional and connected to live Azure Functions backend. PWA install works on mobile devices. Tests pass.
+It was removed from this repo in March 2026 (see `archive/`) and lives in `phoenix-command-app`. Its
+objectives, from TypeScript cleanup to Azure deployment, belong in that repo's build doc.
 
-## Stack Decisions
+## Sizing rules that are missing
 
-| Decision | Choice | Rationale |
-|----------|--------|-----------|
-| Mini app framework | Vanilla JS (no framework) | Telegram Mini Apps are lightweight WebViews — zero framework overhead is appropriate |
-| Command app framework | React 18 + Vite 6 | Established, fast build, strong TypeScript support |
-| Auth | MSAL / Azure AD OIDC | M365 tenant is the identity system — no separate auth layer needed |
-| PWA | Service worker + manifest | Field technicians need offline resilience on job sites |
-| i18n | Custom context (EN/ES) | Phoenix Electric serves bilingual workforce |
-| State management | React Context only (no Redux) | App complexity does not justify Redux overhead |
+The app uses only the rules it already had and guesses at nothing else. These need an electrician's
+decision before the tool can account for them:
 
-## Architecture Targets
+- Altitude
+- Natural gas or propane
+- Starting power for motors such as A/C and pumps
+- The size of the electrical panel
+- Any load above 24 kW. The app gives no size and asks the customer to send their details
+- Home size alone. The rule counts half a watt per square foot, so a large home with no items picked still
+  gets the smallest unit. The app now says that is not a useful estimate, but the rule is unchanged
 
-**Near-term:**
-- Remove `main.jsx`, `App.jsx`, and all legacy JSX component files from `phoenix-command-app/src/`. The TSX versions are canonical.
-- Remove hardcoded OIDC GUID fallbacks from `msalConfig.js` and `phoenix-api.js`. Environment variables must be set in deployment config (Azure Static Web Apps application settings + local `.env` for development). `.env` files must not be committed.
-- Add `CLAUDE.md` / `AGENTS.md` to both `miniapp/` and `phoenix-command-app/` with behavioral rules for any agent working in this repo.
+## Stack decisions
 
-**Medium-term:**
-- Establish GitHub Actions CI workflow: run TypeScript typecheck + lint on PRs targeting `main`.
-- Add Vitest (or similar) test framework to command app. Write smoke tests for `msalConfig.js` and `phoenix-api.js`.
-- Move `server-handler.js` and `bot-commands.js` integration into the Phoenix gateway repo (`phoenix-echo-bot`) — these files are integration stubs and belong with the gateway codebase.
+| Decision | Choice | Why |
+|---|---|---|
+| App framework | None | Small app in a phone web view |
+| Tests | Node's built-in runner with jsdom | Runs the real page; one small dependency |
 
-**Long-term:**
-- Evaluate whether both apps should remain in one repo or split into `phoenix-miniapp` and `phoenix-command-app` repos as they scale independently.
-- Connect command app DailyLog and TimeClock screens to Service Fusion for automated job logging.
+## Change process
 
-## Success Criteria
+1. Branch from main.
+2. Small, clear commits.
+3. Pull request with a description.
+4. Review by @GIT-PHOENIX-HUB/humans-maintainers.
+5. CI passes.
+6. Squash merge to main.
 
-- [ ] No JSX files remain in `phoenix-command-app/src/` — TypeScript migration complete
-- [ ] Azure OIDC identifiers removed from source; env-only in all environments
-- [ ] Mini app end-to-end test: customer submits service request → gateway receives → Telegram notification fires
-- [ ] Command app login works in production Azure Static Web Apps deployment
-- [ ] TypeScript typecheck passes with zero errors (`tsc --noEmit`)
-- [ ] At least one passing CI workflow on PR creation
-- [ ] `CLAUDE.md` added to repo root documenting agent behavior rules
-
-## Dependencies & Blockers
-
-| Dependency | Status | Owner |
-|-----------|--------|-------|
-| Phoenix gateway (`phoenix-echo-bot`) running on VPS | Required for mini app submission flow | Shane / Echo |
-| Azure Static Web Apps deployment slot | Not yet provisioned for command app | Shane |
-| Azure Functions backend (`phoenix-command-func`) | Status unknown — may not be deployed yet | Shane |
-| BotFather Mini App configuration | Steps in `BOTFATHER_SETUP.md` — completion status unknown | Shane |
-| Environment variable provisioning (VITE_AZURE_CLIENT_ID etc.) | Not yet set in CI or Azure portal | Shane |
-
-## Change Process
-
-All changes to this repository follow the Phoenix Electric governance model:
-
-1. **Branch:** Create feature branch from `main`
-2. **Develop:** Make changes with clear, atomic commits
-3. **PR:** Open pull request with description of changes
-4. **Review:** Required approval from `@GIT-PHOENIX-HUB/humans-maintainers`
-5. **CI:** All status checks must pass (when configured)
-6. **Merge:** Squash merge to `main`
-7. **No force push.** No direct commits to `main`. No deletion without `guardian-override-delete` label.
-
-## NEEDS SHANE INPUT
-
-- **Command app deployment:** Has Azure Static Web Apps slot been provisioned? What is the production URL?
-- **Azure Functions backend:** Is `phoenix-command-func.azurewebsites.net` live and connected to Service Fusion / M365?
-- **Mini app go-live status:** Has the `DEPLOYMENT.md` been executed on the VPS? Is the miniapp directory live?
-- **JSX cleanup:** Confirm that the TSX files are the intended canonical versions before the JSX files are archived.
-- **Repo split decision:** Should `miniapp/` and `phoenix-command-app/` eventually live in separate repos as they grow?
+No force push. No direct commits to main. No deletion without the `guardian-override-delete` label.

@@ -161,7 +161,7 @@ test('the app and the bot agree on which words mean danger', async (t) => {
   const app = await open(t, 'home');
   for (const [text, expected] of [
     ['my panel is smoking', true], ['downed power line', true], ['I smell gas', true], ['the line is down', true], ['I got shocked', true],
-    ['the smoke alarm is going off', true], ['hay humo', true], ['install smoke detectors', false], ['spark plugs', false],
+    ['the smoke alarm is going off', true], ['CO detector going off', true], ['add a CO detector', false], ['hay humo', true], ['install smoke detectors', false], ['spark plugs', false],
     ['burned out light', false], ['natural gas generator', false], ['', false]
   ]) {
     assert.equal(looksLikeEmergency(text), expected, text);

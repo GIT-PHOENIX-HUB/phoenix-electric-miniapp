@@ -98,12 +98,42 @@ test('a chat turns into a service request without retyping (assisted intake)', a
   const app = await openChat(t, { server: (path) => (path.endsWith('chat') ? answer('We can help.') : accepted()) });
   assert.equal(app.shown('#chat-to-request'), false);
   ask(app, 'My panel is buzzing');
-  await app.until(() => app.shown('#chat-to-request'));
+  assert.equal(app.shown('#chat-to-request'), true);
+  await app.until(() => /We can help/.test(app.text('#chat-messages')));
   ask(app, 'It is a 100 amp panel');
   await app.until(() => app.requests.length === 2 && !app.$('#chat-send').disabled);
   app.click('#chat-to-request');
   assert.equal(app.screen(), 'service-request');
   assert.equal(app.$('#service-notes').value, 'My panel is buzzing\nIt is a 100 amp panel');
+});
+
+test('a question the chat could not answer still goes into the request', async (t) => {
+  let up = true;
+  const app = await openChat(t, { server: () => (up ? answer('We can help.') : { status: 502, body: {} }) });
+  ask(app, 'My panel is buzzing');
+  await app.until(() => /We can help/.test(app.text('#chat-messages')));
+  up = false;
+  ask(app, 'Now it is warm too');
+  await app.until(() => app.shown('#chat-messages .retry-btn'));
+  app.click('#chat-to-request');
+  assert.equal(app.$('#service-notes').value, 'My panel is buzzing\nNow it is warm too');
+});
+
+test('the first question can become a request even when the chat is down', async (t) => {
+  const app = await openChat(t, { server: () => ({ status: 502, body: {} }) });
+  ask(app, 'My panel is buzzing');
+  await app.until(() => app.shown('#chat-messages .retry-btn'));
+  app.click('#chat-to-request');
+  assert.equal(app.$('#service-notes').value, 'My panel is buzzing');
+});
+
+test('screen readers hear which choices are on from the start', async (t) => {
+  const app = await openApp();
+  t.after(app.close);
+  assert.equal(app.$('[data-coverage="managed"]').getAttribute('aria-pressed'), 'true');
+  for (const other of ['[data-coverage="full"]', '[data-cat="panels"]', '[data-sqft="2000"]', '[data-urgency="flexible"]']) {
+    assert.equal(app.$(other).getAttribute('aria-pressed'), 'false', other);
+  }
 });
 
 test('contact details typed once are filled in on the other forms', async (t) => {

@@ -252,6 +252,22 @@ test('changing the details after a failure makes a new request', async (t) => {
   assert.notEqual(app.requests.at(-1).body.submissionId, failedId);
 });
 
+test('Try Again sends what the form says now, as a new request if it changed', async (t) => {
+  let up = false;
+  const app = await openForm(service, { server: () => (up ? accepted() : { status: 503, body: {} }) });
+  t.after(app.close);
+  fill.service(app);
+  app.click('#service-submit');
+  await app.until(() => app.shown('#screen-service-request .retry-btn'));
+  const failed = app.requests[0].body;
+  up = true;
+  app.type('#service-phone', '7205550188');
+  app.click('#screen-service-request .retry-btn');
+  await app.until(() => app.screen() === 'success');
+  assert.equal(app.requests.at(-1).body.phone, '7205550188');
+  assert.notEqual(app.requests.at(-1).body.submissionId, failed.submissionId);
+});
+
 test('problems the server finds are shown on the right field', async (t) => {
   const app = await openForm(maintenance, {
     server: () => ({ status: 400, body: { success: false, data: { fields: { phone: 'Server says no.', preferredDate: 'Pick another day.' } } } })

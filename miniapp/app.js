@@ -55,7 +55,9 @@ const DANGER = [
 
 function looksLikeEmergency(value) {
   let text = String(value ?? '').toLowerCase();
-  if (!ALARM_SOUNDING.test(text)) text = text.replace(ALARM, ' ');
+  // An alarm that is sounding is a danger by itself. One to buy or fit is not.
+  if (text.search(ALARM) !== -1 && ALARM_SOUNDING.test(text)) return true;
+  text = text.replace(ALARM, ' ');
   text = text.replace(HARMLESS, ' ');
   return DANGER.some((pattern) => pattern.test(text));
 }
@@ -577,7 +579,8 @@ async function deliver(request) {
     showSuccess({ title: 'Request Received', message: success, reference: receiptNumber(answer), emergency });
     return;
   }
-  const again = () => sendRequest(request);
+  // Press the form's own button, so a retry is built and checked from what is on screen now.
+  const again = () => button.click();
   const outcome = answer.body?.data;
   if (isWithStaff(answer)) {
     say('');
@@ -665,7 +668,6 @@ function getBackendUrl() {
 
 // ─── Customer chat (rides the echo-bot hub: POST /api/miniapp/chat) ─────────
 const CHAT_TIMEOUT_MS = 45000;
-const chatQuestions = [];
 let inMemoryChatSessionId = null;
 
 function chatSessionId() {
@@ -705,6 +707,7 @@ async function sendChatMessage(again) {
   }
 
   const question = appendChatBubble(message, 'user');
+  byId('chat-to-request').hidden = false;
   // Shown before anything is sent, so it does not wait for the server.
   if (looksLikeEmergency(message) && !again) appendChatBubble(SAFETY_FIRST, 'ai error');
   if (!again || input.value.trim() === again) input.value = '';
@@ -714,14 +717,10 @@ async function sendChatMessage(again) {
   sendBtn.disabled = false;
   byId('chat-typing').style.display = 'none';
 
-  chatQuestions.push(message);
-  byId('chat-to-request').hidden = false;
   const reply = answer.status === 200 && answer.body?.success === true && answer.body.data?.response;
   if (reply) {
     appendChatBubble(String(reply), 'ai');
   } else {
-    chatQuestions.pop();
-    byId('chat-to-request').hidden = chatQuestions.length === 0;
     if (!input.value) input.value = message;
     const failure = appendChatBubble(chatFailure(answer.status), 'ai error');
     addChatActions(failure, question, message, answer.status);
@@ -761,7 +760,8 @@ function chatFailure(status) {
 
 // Carry the customer's own words into a request, so they do not type it twice.
 function chatToRequest() {
-  byId('service-notes').value = chatQuestions.join('\n');
+  // Every question on screen, answered or not.
+  byId('service-notes').value = [...document.querySelectorAll('.chat-bubble.user')].map((bubble) => bubble.textContent).join('\n');
   updateEmergencyNotes();
   navigateTo('service-request');
   setError(byId('service-notes'), notesProblem('service-notes'));
@@ -791,6 +791,9 @@ function setUpContactDetails() {
 // ── Start ──
 setUpContactDetails();
 tg.BackButton.onClick(() => navigateTo('home'));
+document.querySelectorAll('.cat-btn, .urgency-btn, .size-btn').forEach((btn) => {
+  btn.setAttribute('aria-pressed', String(btn.classList.contains('selected')));
+});
 document.querySelectorAll('.circuit-grid input').forEach((box) => box.addEventListener('change', clearSizing));
 document.querySelectorAll('input, textarea, select').forEach((field) => {
   field.addEventListener('input', () => {

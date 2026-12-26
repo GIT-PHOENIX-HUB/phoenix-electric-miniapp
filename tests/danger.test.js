@@ -62,6 +62,7 @@ test('everyday words do not show the warning', async (t) => {
   for (const words of ['fire pit outlet', 'smoke detector install quote', 'gas range circuit', 'fire up the generator', 'enchufe para la fogata', 'cotización para detectores de humo']) {
     app.type('#service-notes', words);
     assert.equal(app.shown('#emergency-note'), false, words);
+    assert.equal(app.shown('#emergency-note-look'), false, words);
   }
 });
 
@@ -69,5 +70,68 @@ test('if the rules file did not load, the app still works and always warns', asy
   const app = await open(t, 'service-request', { without: 'danger-rules.js' });
   app.type('#service-notes', 'new outlet');
   assert.equal(app.shown('#emergency-note'), true);
+  app.window.eval("navigateTo('maintenance')");
+  app.click('[data-service="annual"]');
+  app.type('#maint-model', 'Guardian');
+  assert.equal(app.shown('#maint-emergency-note'), true);
   assert.deepEqual(app.errors, []);
+});
+
+// ── The third review ──
+const REVIEW_MISSED = ['there is smoke coming from the panel you installed last year', 'the gas line is leaking', 'there is smoke when I turn on the breaker',
+  'my panel won\'t stop smoking', 'I got a shock when I opened the panel', 'generator is running in my basement', 'he touched the wire and can\'t let go'];
+test('the review\'s missed messages show the red warning while typing, and the request is sent as an emergency', async (t) => {
+  const app = await open(t, 'service-request');
+  for (const words of REVIEW_MISSED) {
+    app.type('#service-notes', words);
+    assert.equal(app.shown('#emergency-note'), true, words);
+  }
+  for (const words of ['I live on Smoky Hill Rd', 'my name is Ash Burns', 'breaker popped', 'your phone line is down', 'I was shocked at the price']) {
+    app.type('#service-notes', words);
+    assert.equal(app.shown('#emergency-note'), false, words);
+    assert.equal(app.shown('#emergency-note-look'), false, words);
+  }
+});
+
+test('possible danger shows the shorter 911 warning, in both languages, and not the red one', async (t) => {
+  const app = await open(t, 'service-request');
+  for (const words of ['basement is flooding', 'carbon monoxide alarm', 'is it dangerous if the outlet is loose']) {
+    app.type('#service-notes', words);
+    assert.equal(app.shown('#emergency-note'), false, words);
+    assert.equal(app.shown('#emergency-note-look'), true, words);
+    inBothLanguages(app.text('#emergency-note-look'));
+  }
+  app.type('#service-notes', 'need two outlets in the garage');
+  assert.equal(app.shown('#emergency-note-look'), false);
+});
+
+test('danger typed in the generator model box shows the warning', async (t) => {
+  const app = await open(t, 'maintenance');
+  app.click('[data-service="annual"]');
+  assert.equal(app.shown('#maint-emergency-note'), false);
+  app.type('#maint-model', 'generator is on fire');
+  assert.equal(app.shown('#maint-emergency-note'), true);
+  inBothLanguages(app.text('#maint-emergency-note'));
+  app.type('#maint-model', 'Guardian 22kW');
+  assert.equal(app.shown('#maint-emergency-note'), false);
+  assert.equal(app.shown('#maint-emergency-note-look'), false);
+});
+
+test('the "too many questions" answer carries the 911 line and the office number', async (t) => {
+  const app = await open(t, 'chat', { server: () => ({ status: 429, body: { success: false, error: 'too fast' } }) });
+  app.type('#chat-input', 'the thing by the stairs is acting up');
+  app.click('#chat-send');
+  await app.until(() => app.shown('#chat-messages .error'), 'the answer');
+  const answer = app.text('#chat-messages .error');
+  assert.match(answer, /wait a minute/i);
+  assert.match(answer, /441-7499/);
+  inBothLanguages(answer);
+});
+
+test('possible danger in the chat with no answer from the server still shows the 911 warning', async (t) => {
+  const app = await open(t, 'chat', { server: () => ({ status: 502, body: { success: false } }) });
+  app.type('#chat-input', 'basement is flooding');
+  app.click('#chat-send');
+  await app.until(() => !app.$('#chat-send').disabled);
+  inBothLanguages(app.text('#chat-messages'));
 });

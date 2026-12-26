@@ -11,9 +11,13 @@
    The last two come from size_generator in the Phoenix runtime's
    pricing_engine.py, so the app never suggests less than the office system does.
 
-   MISSING, never guessed: rules for altitude, natural gas or propane, and how much
-   room to leave for them (a question for the electrician), motor starting power, service panel size, and any load above the largest unit
-   below. The screen tells the customer these are not counted.
+   - When the load comes close to what a unit is rated for, no model or price is shown: an
+     electrician sizes it. "Close" is ROOM_BELOW_RATING, the one setting for this.
+
+   NOT COUNTED, never guessed: altitude, natural gas or propane, the extra power motors need
+   to start, service panel size, and any load above the largest unit below. Altitude always
+   applies in Colorado. The screen tells the customer these are not counted and that an
+   electrician confirms the size.
    ============================================= */
 
 // ── Generac Product Database (from your pricebook) ──
@@ -36,10 +40,12 @@ const INSTALL_PACKAGE = [
   { code: 'GEN_STARTUP',  name: 'Startup & Commissioning', list: 272.05 }
 ];
 
+// The names say what the sum does. None of them is a whole-home size: only picked items are counted.
+// `essential` is an older name for the same sum as `managed`; the screen no longer offers it.
 const COVERAGE = {
-  essential: { name: 'Essentials Only', multiplier: 1.0 },
-  managed: { name: 'Managed Whole Home', multiplier: 1.0 },
-  full: { name: 'Full Whole Home', multiplier: 1.25 }
+  essential: { name: 'The items I picked', multiplier: 1.0 },
+  managed: { name: 'The items I picked', multiplier: 1.0 },
+  full: { name: 'The items I picked, plus 25% room', multiplier: 1.25 }
 };
 const HOME_SIZES = {
   under_1500: { sqft: 1500, shown: 'counted as 1,500 sq ft' },
@@ -53,6 +59,11 @@ const HOME_SIZES = {
     shown: "you are not sure of your home's size, so we counted 4,500 sq ft, the largest we size here. If it is bigger, an electrician must size it"
   }
 };
+// How much of a unit's rating must stay unused before the app names that unit. With less room
+// than this the customer gets no model and no price, and an electrician sizes it.
+// ⚠️ A LICENSED ELECTRICIAN MUST CONFIRM THIS NUMBER. It is a cautious placeholder, not an
+// electrical finding: nothing here knows what altitude, fuel or motor starting take away.
+const ROOM_BELOW_RATING = 0.20;
 const BASE_WATTS_PER_SQFT = 0.5;
 const MIN_WATTS_PER_SQFT = 1.5;
 // Loads below `under` watts need at least `kw`. The runtime's largest unit, 26 kW, is
@@ -68,8 +79,9 @@ const SMALLEST_KW_FOR_LOAD = [
  * @param {{homeSize: string, watts: number[], coverage: string}} input
  * @returns null when no item or no home size was picked: either alone says nothing useful.
  *   Otherwise the load and the unit to suggest. `recommended` is null and
- *   `exceedsTool` true when no unit in the list is big enough, or when
- *   `electricianOnly` says the home is too big for this tool.
+ *   `exceedsTool` true when no unit in the list is big enough, when
+ *   `electricianOnly` says the home is too big for this tool, or when `closeToRating`
+ *   says the load leaves less than ROOM_BELOW_RATING of the nearest unit unused.
  */
 function sizeGenerator({ homeSize, watts, coverage }) {
   if (watts.length === 0 || !Object.hasOwn(HOME_SIZES, homeSize || '')) return null;
@@ -82,7 +94,7 @@ function sizeGenerator({ homeSize, watts, coverage }) {
   );
   if (electricianOnly) {
     return {
-      sqft, pickedWatts: picked, watts: adjusted, requiredKW: null, recommended: null, alternative: null, exceedsTool: true, electricianOnly
+      sqft, pickedWatts: picked, watts: adjusted, requiredKW: null, recommended: null, alternative: null, exceedsTool: true, electricianOnly, closeToRating: false
     };
   }
   const requiredKW = Math.max(
@@ -90,6 +102,12 @@ function sizeGenerator({ homeSize, watts, coverage }) {
     SMALLEST_KW_FOR_LOAD.find((band) => adjusted < band.under).kw
   );
   const index = GENERATORS.findIndex((unit) => unit.kw >= requiredKW);
+  const nearest = GENERATORS[index];
+  if (nearest && adjusted > nearest.kw * 1000 * (1 - ROOM_BELOW_RATING)) {
+    return {
+      sqft, pickedWatts: picked, watts: adjusted, requiredKW, recommended: null, alternative: null, exceedsTool: true, electricianOnly, closeToRating: true
+    };
+  }
   return {
     sqft,
     pickedWatts: picked,
@@ -98,6 +116,7 @@ function sizeGenerator({ homeSize, watts, coverage }) {
     recommended: GENERATORS[index] || null,
     alternative: index === -1 ? null : GENERATORS[index + 1] || null,
     exceedsTool: index === -1,
-    electricianOnly
+    electricianOnly,
+    closeToRating: false
   };
 }

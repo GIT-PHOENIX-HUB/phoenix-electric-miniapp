@@ -26,7 +26,8 @@ before(async () => {
     runtimeUrl: runtime.url,
     modelUrl: model.url,
     env: {
-      PHOENIX_TELEGRAM_ENABLED: 'true', PHOENIX_TELEGRAM_API_BASE_URL: telegram.url, PHOENIX_MINIAPP_NOTIFY_CHAT_ID: '99'
+      PHOENIX_TELEGRAM_ENABLED: 'true', PHOENIX_TELEGRAM_API_BASE_URL: telegram.url, PHOENIX_MINIAPP_NOTIFY_CHAT_ID: '99',
+      PHOENIX_MINIAPP_CHAT_PER_MINUTE: '8'
     }
   });
 });
@@ -157,7 +158,7 @@ test('the office sees the same generator, load and total as the customer', async
 });
 
 test('the app and the bot agree on which words mean danger', async (t) => {
-  const { looksLikeEmergency } = await import(pathToFileURL(resolve(botDir, 'src/emergency.js')));
+  const { dangerLevel, looksLikeEmergency } = await import(pathToFileURL(resolve(botDir, 'src/emergency.js')));
   const app = await open(t, 'home');
   for (const [text, expected] of [
     ['my panel is smoking', true], ['downed power line', true], ['I smell gas', true], ['the line is down', true], ['I got shocked', true],
@@ -177,10 +178,10 @@ test('the app and the bot agree on which words mean danger', async (t) => {
   assert.ok(about);
   let compared = 0;
   for (const { danger, ordinary } of Object.values(sets)) for (const [, , text] of [...danger, ...ordinary]) {
-    assert.equal(app.window.PHOENIX_DANGER.looksLikeEmergency(text), looksLikeEmergency(text), text);
+    assert.equal(app.window.PHOENIX_DANGER.dangerLevel(text), dangerLevel(text), text);
     compared += 1;
   }
-  assert.ok(compared > 600);
+  assert.ok(compared > 3900);
 });
 
 test('danger the review found missing: the app warns, before and after sending, and staff get an emergency', async (t) => {
@@ -229,4 +230,98 @@ test('an expired sign-in tells the customer to reopen the app', async (t) => {
   app.click('#service-submit');
   await app.until(() => /open it again/.test(app.text('#screen-service-request .send-status')));
   assert.equal(runtime.state.requests.length, 0);
+});
+
+// ── The third review ──
+test('the third review\'s missed messages: the form warns, and the office gets an emergency, not "Flexible" alone', async (t) => {
+  runtime.state.mode = 'scaffold';
+  for (const notes of ['there is smoke when I turn on the breaker', 'there is smoke coming from the panel you installed last year', 'the gas line is leaking', 'my panel won\'t stop smoking']) {
+    telegram.state.sent.length = 0;
+    const app = await open(t, 'service-request');
+    fill.service(app);
+    app.click('[data-urgency="flexible"]');
+    app.type('#service-notes', notes);
+    assert.equal(app.shown('#emergency-note'), true, notes);
+    app.click('#service-submit');
+    await app.until(() => app.screen() === 'success');
+    assert.equal(app.shown('#success-emergency'), true, notes);
+    assert.match(telegram.state.sent[0].text, /^🚨 POSSIBLE EMERGENCY/, notes);
+  }
+});
+
+test('possible danger on a form: the shorter warning before and after sending, and the office is asked to look', async (t) => {
+  runtime.state.mode = 'scaffold';
+  telegram.state.sent.length = 0;
+  const app = await open(t, 'service-request');
+  fill.service(app);
+  app.type('#service-notes', 'basement is flooding');
+  assert.equal(app.shown('#emergency-note-look'), true);
+  app.click('#service-submit');
+  await app.until(() => app.screen() === 'success');
+  assert.equal(app.shown('#success-emergency-look'), true);
+  assert.equal(app.shown('#success-emergency'), false);
+  assert.match(telegram.state.sent[0].text, /^👀 PLEASE LOOK/);
+});
+
+test('danger typed in the generator model box reaches the office as an emergency', async (t) => {
+  runtime.state.mode = 'scaffold';
+  telegram.state.sent.length = 0;
+  const app = await open(t, 'maintenance');
+  fill.maintenance(app);
+  app.type('#maint-model', 'generator is on fire');
+  app.type('#maint-notes', '');
+  assert.equal(app.shown('#maint-emergency-note'), true);
+  app.click('#maint-submit');
+  await app.until(() => app.screen() === 'success');
+  assert.equal(app.shown('#success-emergency'), true);
+  assert.match(telegram.state.sent[0].text, /^🚨 POSSIBLE EMERGENCY/);
+});
+
+test('possible danger in the app chat: the 911 line comes first and staff are asked to look', async (t) => {
+  telegram.state.sent.length = 0;
+  const app = await open(t, 'chat');
+  app.type('#chat-input', 'is it dangerous if the outlet is loose');
+  app.click('#chat-send');
+  await app.until(() => /Stand-in answer/.test(app.text('#chat-messages')));
+  assert.match(app.text('#chat-messages'), /If this is happening now[\s\S]*llame primero al 911[\s\S]*Stand-in answer/);
+  await app.until(() => telegram.state.sent.some((note) => /PLEASE LOOK[\s\S]*outlet is loose/.test(note.text)));
+});
+
+test('too many questions in a minute: the app shows the 911 line and the number, and staff get what was turned away', async (t) => {
+  telegram.state.sent.length = 0;
+  const user = { id: 4242, first_name: 'Test' };
+  const app = await open(t, 'chat', { initData: signInitData({ user }) });
+  // This bot is set to take 8 a minute from one person (30 unless set).
+  for (let i = 0; i < 8; i += 1) {
+    await fetch(`${gateway.url}/api/miniapp/chat`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': signInitData({ user }) }, body: JSON.stringify({ message: 'hello' })
+    });
+  }
+  app.type('#chat-input', 'the whatsit under the stairs is acting up');
+  app.click('#chat-send');
+  await app.until(() => app.shown('#chat-messages .error'), 'the answer');
+  const answer = app.text('#chat-messages .error');
+  assert.match(answer, /wait a minute/i);
+  assert.match(answer, /441-7499/);
+  assert.match(answer, /call 911/);
+  assert.match(answer, /llame al 911/);
+  await app.until(() => telegram.state.sent.some((note) => note.text.includes('whatsit')), 'the staff copy');
+});
+
+test('a load close to a unit\'s rating: no model or price on screen, and the office is told why', async (t) => {
+  runtime.state.mode = 'scaffold';
+  telegram.state.sent.length = 0;
+  const app = await open(t, 'generator-sizing');
+  fill.generator(app);
+  app.click('[data-size="under_1500"]');
+  // With the A/C and refrigerator already picked this comes to 19.1 kW: under the 22 kW unit's rating, but close to it.
+  for (const label of ['Electric Furnace/Heat', 'Electric Range', 'Electric Water Heater']) app.click(`[data-label="${label}"]`);
+  app.click('#calculate-btn');
+  assert.match(app.text('#load-summary'), /19\.1 kW/);
+  assert.match(app.text('#sizing-too-big'), /electrician needs to size this one/i);
+  app.click('#gen-submit');
+  await app.until(() => app.screen() === 'success');
+  const note = telegram.state.sent[0].text;
+  assert.match(note, /Customer was shown: no size and no price\. The load comes close to what the nearest unit is rated for/);
+  assert.doesNotMatch(note, /Generac \d|\$/);
 });

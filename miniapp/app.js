@@ -40,10 +40,25 @@ const MAINT_SERVICES = {
 // ── Danger words ──
 // From danger-rules.js, which phoenix-echo-bot shares byte for byte. If that file did not
 // load, every message gets the warning: an unneeded one costs a moment.
-const { looksLikeEmergency, SAFETY_FIRST } = window.PHOENIX_DANGER || {
-  looksLikeEmergency: (value) => Boolean(String(value ?? '').trim()),
-  SAFETY_FIRST: `In danger? Leave and call 911, then call us at ${PHONE}.\n\n¿En peligro? Salga y llame al 911, y luego llámenos al ${PHONE}.`
+// Two levels: `certain` shows the full red warning, `possible` a shorter one.
+const { dangerLevel, SAFETY_FIRST, IF_NOW, DANGER_LINE } = window.PHOENIX_DANGER || {
+  dangerLevel: (value) => (String(value ?? '').trim() ? 'certain' : 'none'),
+  SAFETY_FIRST: `In danger? Leave and call 911, then call us at ${PHONE}.\n\n¿En peligro? Salga y llame al 911, y luego llámenos al ${PHONE}.`,
+  IF_NOW: 'If this is happening now: leave and call 911 first. / Si esto está pasando ahora: salga y llame primero al 911.',
+  DANGER_LINE: 'In danger? Leave and call 911. / ¿En peligro? Salga y llame al 911.'
 };
+const looksLikeEmergency = (value) => dangerLevel(value) === 'certain';
+/** Every box a customer can type in on the maintenance form, the generator model too. */
+const maintenanceWords = () => `${inputValue('maint-model')}\n${inputValue('maint-notes')}`;
+
+/** Show a typed-words warning in `id`: the full one, the short one, or none. `always` is for the Emergency button. */
+function showDangerNote(id, level, always = false) {
+  const note = byId(id);
+  const look = byId(`${id}-look`);
+  note.hidden = !always && level !== 'certain';
+  look.hidden = always || level !== 'possible';
+  look.textContent = IF_NOW;
+}
 
 // ── State ──
 const state = {
@@ -118,8 +133,8 @@ function selectUrgency(btn) {
 
 /** Show the 911 notice as soon as the customer picks Emergency or types danger words. */
 function updateEmergencyNotes() {
-  byId('emergency-note').hidden = state.urgency !== 'emergency' && !looksLikeEmergency(inputValue('service-notes'));
-  byId('maint-emergency-note').hidden = !looksLikeEmergency(inputValue('maint-notes'));
+  showDangerNote('emergency-note', dangerLevel(inputValue('service-notes')), state.urgency === 'emergency');
+  showDangerNote('maint-emergency-note', dangerLevel(maintenanceWords()));
 }
 
 function selectProperty(btn) {
@@ -251,6 +266,7 @@ function submitServiceRequest() {
     button: byId('service-submit'),
     fields: SERVICE_FIELDS,
     emergency: data.urgency === 'emergency' || looksLikeEmergency(data.notes),
+    possible: dangerLevel(data.notes) === 'possible',
     success: 'We have your request. Phoenix Electric will contact you to follow up.'
   });
 }
@@ -307,14 +323,15 @@ function calculateGenerator() {
   byId('load-summary').innerHTML =
     `Estimated load: <strong>${electricianOnly ? 'at least ' : ''}${(result.watts / 1000).toFixed(1)} kW</strong> (${result.watts.toLocaleString()}W)<br>` +
     `Items picked: ${circuits.join(', ')}<br>` +
-    `Coverage: ${COVERAGE[state.coverage].name}<br>` +
+    `Counted: ${COVERAGE[state.coverage].name}<br>` +
     `Home size: ${HOME_SIZES[state.homeSize].shown}`;
 
   byId('sizing-too-big').style.display = result.exceedsTool ? 'block' : 'none';
-  byId('too-big-title').textContent = electricianOnly ? 'An electrician needs to size this one' : 'Larger than this tool covers';
-  byId('too-big-detail').textContent = electricianOnly
-    ? 'For homes over 4,500 sq ft we do not guess a size or a price. Send your details and an electrician will size it with you.'
-    : 'What you picked, with your home size, adds up to more than the biggest size listed here, so we will not guess. Send your details and an electrician will size it with you.';
+  byId('too-big-title').textContent = electricianOnly || result.closeToRating ? 'An electrician needs to size this one' : 'Larger than this tool covers';
+  let tooBig = 'What you picked, with your home size, adds up to more than the biggest size listed here, so we will not guess. Send your details and an electrician will size it with you.';
+  if (result.closeToRating) tooBig = 'What you picked comes close to what the nearest generator size can deliver, and altitude, fuel and motor starting are not counted here. So we will not name a model or a price. Send your details and an electrician will size it with you.';
+  if (electricianOnly) tooBig = 'For homes over 4,500 sq ft we do not guess a size or a price. Send your details and an electrician will size it with you.';
+  byId('too-big-detail').textContent = tooBig;
   for (const id of ['recommended-gen', 'alt-gen', 'package-breakdown']) {
     byId(id).style.display = result.exceedsTool ? 'none' : 'block';
   }
@@ -324,7 +341,7 @@ function calculateGenerator() {
     byId('recommended-gen').innerHTML = `
       <div class="gen-badge">★ Suggested size</div>
       <div class="gen-model">Generac ${recommended.model}</div>
-      <div class="gen-detail">${recommended.kw} kW — Estimated for the items you picked</div>
+      <div class="gen-detail">${recommended.kw} kW — Estimated for the items you picked only. An electrician confirms the size.</div>
       <div class="gen-detail">${recommended.labor} hours typical install time</div>
       <div class="gen-price">${money(recommended.list)} <small>generator unit</small></div>`;
 
@@ -375,7 +392,8 @@ function submitGeneratorLead() {
     recommendedKW: result.recommended?.kw ?? null,
     alternative: result.alternative?.model ?? null,
     estimatedTotal: result.total,
-    exceedsTool: result.exceedsTool
+    exceedsTool: result.exceedsTool,
+    closeToRating: result.closeToRating
   };
   if (!showErrors(GENERATOR_FIELDS, contactProblems(data))) return;
 
@@ -444,7 +462,8 @@ function submitMaintRequest() {
     data,
     button: byId('maint-submit'),
     fields: MAINT_FIELDS,
-    emergency: looksLikeEmergency(data.notes),
+    emergency: looksLikeEmergency(maintenanceWords()),
+    possible: dangerLevel(maintenanceWords()) === 'possible',
     success: `We have your ${service.name} request. It is not booked until we confirm a time with you.`
   });
 }
@@ -489,16 +508,16 @@ async function postJson(path, body, timeoutMs) {
   }
 }
 
-function showStatus(button, message, { retry = null, call = false, busy = false, emergency = false } = {}) {
+function showStatus(button, message, { retry = null, call = false, busy = false, emergency = false, possible = false } = {}) {
   const box = button.parentElement.querySelector('.send-status');
   box.replaceChildren();
   box.hidden = !message;
   box.classList.toggle('busy', busy);
   if (!message) return;
-  if (emergency) {
+  if (emergency || possible) {
     const warning = document.createElement('p');
-    warning.className = 'notice danger';
-    warning.textContent = SAFETY_FIRST;
+    warning.className = emergency ? 'notice danger' : 'notice look';
+    warning.textContent = emergency ? SAFETY_FIRST : IF_NOW;
     box.appendChild(warning);
   }
   const text = document.createElement('p');
@@ -537,12 +556,12 @@ async function sendRequest(request) {
 }
 
 async function deliver(request) {
-  const { data, button, fields, success, emergency = false } = request;
+  const { data, button, fields, success, emergency = false, possible = false } = request;
   const content = JSON.stringify(data);
   const submissionId = lastSent?.content === content ? lastSent.submissionId : newId();
   const body = { submissionId, ...data };
   const route = sendRoute();
-  const say = (message, options = {}) => showStatus(button, message, { emergency, ...options });
+  const say = (message, options = {}) => showStatus(button, message, { emergency, possible, ...options });
 
   if (route === 'none') {
     say('Your request was not sent. Please open this app from our Telegram bot, or call us.', { call: true });
@@ -576,7 +595,7 @@ async function deliver(request) {
 
   if (isAccepted(answer)) {
     say('');
-    showSuccess({ title: 'Request Received', message: success, reference: receiptNumber(answer), emergency });
+    showSuccess({ title: 'Request Received', message: success, reference: receiptNumber(answer), emergency, possible });
     return;
   }
   // Press the form's own button, so a retry is built and checked from what is on screen now.
@@ -589,7 +608,8 @@ async function deliver(request) {
       message: 'We saved your request and alerted our staff. Nothing is booked yet: a person needs to contact you first. '
         + `If you do not hear from us, or you need help soon, call ${PHONE}.`,
       reference: outcome.reference,
-      emergency
+      emergency,
+      possible
     });
     return;
   }
@@ -648,11 +668,11 @@ const isWorthRetrying = ({ status, body }) => (
   && (status === 0 || status >= 500 || status < 300)
 );
 
-function showSuccess({ title, message, reference, emergency }) {
+function showSuccess({ title, message, reference, emergency, possible = false }) {
   byId('success-title').textContent = title;
   byId('success-message').textContent = message;
   byId('success-reference').textContent = `Reference: ${reference}`;
-  byId('success-emergency').hidden = !emergency;
+  showDangerNote('success-emergency', emergency ? 'certain' : possible ? 'possible' : 'none');
   navigateTo('success');
   buzz('notificationOccurred', 'success');
 }
@@ -724,6 +744,8 @@ async function sendChatMessage(again) {
     appendChatBubble(String(reply), 'ai');
   } else {
     if (!input.value) input.value = message;
+    // No answer came, so the short warning the answer would have started with is shown here.
+    if (dangerLevel(message) === 'possible' && !again) appendChatBubble(IF_NOW, 'ai error');
     const failure = appendChatBubble(chatFailure(answer.status), 'ai error');
     addChatActions(failure, question, message, answer.status);
   }
@@ -756,7 +778,7 @@ function chatFailure(status) {
   if (status === 401) {
     return `Your Telegram sign-in ran out. Please close this app and open it again, or call us at ${PHONE}.`;
   }
-  if (status === 429) return `That was a lot of questions at once. Please wait a minute, or call us at ${PHONE}.`;
+  if (status === 429) return `That was a lot of questions at once. Please wait a minute, or call us at ${PHONE}.\n\n${DANGER_LINE}`;
   return `We couldn't answer right now. You can try again, or call us at ${PHONE}.`;
 }
 
@@ -802,7 +824,7 @@ document.querySelectorAll('input, textarea, select').forEach((field) => {
     if (field.hasAttribute('aria-invalid')) setError(field, '');
   });
 });
-for (const id of ['service-notes', 'maint-notes']) byId(id).addEventListener('input', updateEmergencyNotes);
+for (const id of ['service-notes', 'maint-notes', 'maint-model']) byId(id).addEventListener('input', updateEmergencyNotes);
 byId('chat-input').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.isComposing) {
     e.preventDefault();

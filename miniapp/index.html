@@ -136,6 +136,7 @@
             <span lang="es">¿Humo, fuego, chispas, una descarga eléctrica, un cable caído, olor a gas o una alarma de monóxido? Salga de ahí ahora y llame primero al <a href="tel:911">911</a>.
             Cuando esté a salvo, llámenos al <a href="tel:+17204417499">(720) 441-7499</a>.</span>
           </p>
+          <p id="emergency-note-look" class="notice look" role="alert" hidden></p>
         </div>
         <div class="form-group" id="service-property-group">
           <span class="group-label" id="choices-3">Property Type</span>
@@ -220,16 +221,14 @@
           </div>
         </div>
         <div class="form-group">
-          <span class="group-label" id="choices-6">Coverage Preference</span>
+          <span class="group-label" id="choices-6">How much room to leave</span>
+          <p class="helper-text">Either way, only the items you picked are counted. This is not a whole-home size.</p>
           <div class="urgency-row" role="group" aria-labelledby="choices-6">
-            <button class="urgency-btn" data-coverage="essential" onclick="selectCoverage(this)">
-              Essentials Only
-            </button>
             <button class="urgency-btn selected" data-coverage="managed" onclick="selectCoverage(this)">
-              Managed Whole Home
+              The items I picked
             </button>
             <button class="urgency-btn" data-coverage="full" onclick="selectCoverage(this)">
-              Full Whole Home
+              The items I picked, plus 25% room
             </button>
           </div>
         </div>
@@ -246,8 +245,8 @@
           </div>
           <div id="sizing-estimate-note" class="notice">
             <p><strong>This is an estimate. A licensed electrician must confirm the size</strong> before you buy or install a generator.</p>
-            <p>It covers only the items you picked and a small allowance for your home's size, whichever coverage you chose.</p>
-            <p>Not counted here: altitude, natural gas or propane, the extra power motors need to start, and the size of your electrical panel.</p>
+            <p>It counts only the items you picked and a small allowance for your home's size. It is not a whole-home size: anything you did not pick is not covered.</p>
+            <p><strong>Not counted here: altitude, the fuel (natural gas or propane), and the extra power motors need to start.</strong> Each can mean a larger generator, and altitude always applies in Colorado. The size of your electrical panel is not counted either.</p>
           </div>
           <div id="sizing-too-big" class="gen-card recommended" style="display:none;">
             <div id="too-big-title" class="gen-model">Larger than this tool covers</div>
@@ -374,6 +373,7 @@
             <span lang="es">¿Humo, fuego, chispas, una descarga eléctrica, un cable caído, olor a gas o una alarma de monóxido? Salga de ahí ahora y llame primero al <a href="tel:911">911</a>.
             Cuando esté a salvo, llámenos al <a href="tel:+17204417499">(720) 441-7499</a>.</span>
             </p>
+          <p id="maint-emergency-note-look" class="notice look" role="alert" hidden></p>
           </div>
           <button id="maint-submit" class="submit-btn" onclick="submitMaintRequest()">
             Request Booking &#10148;
@@ -461,6 +461,7 @@
             <span lang="es">¿Humo, fuego, chispas, una descarga eléctrica, un cable caído, olor a gas o una alarma de monóxido? Salga de ahí ahora y llame primero al <a href="tel:911">911</a>.
             Cuando esté a salvo, llámenos al <a href="tel:+17204417499">(720) 441-7499</a>.</span>
         </p>
+          <p id="success-emergency-look" class="notice look" role="alert" hidden></p>
         <p id="success-message"></p>
         <p id="success-reference" class="reference"></p>
         <button class="action-btn primary" onclick="navigateTo('home')" style="margin-top:30px;">

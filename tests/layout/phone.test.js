@@ -74,7 +74,13 @@ for (const phone of [
       await page.evaluate((id) => {
         navigateTo(id);
         if (id === 'generator-sizing') { document.querySelector('[data-size="unknown"]').click(); document.querySelector('[data-label="Refrigerator"]').click(); calculateGenerator(); }
-        if (id === 'maintenance') document.querySelector('[data-service="annual"]').click();
+        if (id === 'maintenance') {
+          document.querySelector('[data-service="annual"]').click();
+          // Danger typed in the model box, and possible danger in the notes: both warnings must fit.
+          const model = document.getElementById('maint-model');
+          model.value = 'generator is on fire';
+          model.dispatchEvent(new Event('input', { bubbles: true }));
+        }
         if (id === 'service-request') {
           document.querySelector('[data-urgency="emergency"]').click();
           submitServiceRequest();
@@ -120,4 +126,54 @@ test('a failed send shows the retry button in view', async (t) => {
   await page.screenshot({ path: `${SHOTS}failed-send.png` });
   const box = await page.locator('#screen-service-request .retry-btn').boundingBox();
   assert.ok(box.y + box.height <= 844, JSON.stringify(box));
+});
+
+test('the new warnings and the electrician-only sizing result fit a small phone', async (t) => {
+  const { page, errors } = await openPhone(t, { width: 320, height: 568 });
+  const fits = async (name) => {
+    await page.screenshot({ path: `${SHOTS}third-review-${name}.png`, fullPage: true });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0, name);
+  };
+  await page.evaluate(() => {
+    navigateTo('service-request');
+    const notes = document.getElementById('service-notes');
+    notes.value = 'basement is flooding';
+    notes.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  assert.equal(await page.locator('#emergency-note-look').isVisible(), true);
+  assert.equal(await page.locator('#emergency-note').isVisible(), false);
+  await fits('possible-danger');
+
+  await page.evaluate(() => {
+    const notes = document.getElementById('service-notes');
+    notes.value = 'there is smoke coming from the panel you installed last year';
+    notes.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  assert.equal(await page.locator('#emergency-note').isVisible(), true);
+  await fits('certain-danger');
+
+  await page.evaluate(() => {
+    navigateTo('maintenance');
+    document.querySelector('[data-service="annual"]').click();
+    const model = document.getElementById('maint-model');
+    model.value = 'generator is on fire';
+    model.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  assert.equal(await page.locator('#maint-emergency-note').isVisible(), true, 'from the model box');
+  await fits('model-box');
+
+  await page.evaluate(() => {
+    navigateTo('generator-sizing');
+    document.querySelector('[data-size="under_1500"]').click();
+    for (const label of ['Central AC (5-ton)', 'Electric Furnace/Heat', 'Electric Range', 'Electric Water Heater']) document.querySelector(`[data-label="${label}"]`).click();
+    calculateGenerator();
+  });
+  assert.equal(await page.locator('#sizing-too-big').isVisible(), true);
+  assert.equal(await page.locator('#recommended-gen').isVisible(), false);
+  await fits('sizing-electrician');
+  for (const button of await page.locator('[data-coverage]').all()) {
+    const box = await button.boundingBox();
+    assert.ok(box.height >= 43.5 && box.x + box.width <= 321, JSON.stringify(box));
+  }
+  assert.deepEqual(errors, []);
 });

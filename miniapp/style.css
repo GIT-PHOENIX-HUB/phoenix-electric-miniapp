@@ -900,6 +900,7 @@ button:disabled { cursor: default; }
 .notice { background: var(--surface); border-left: 4px solid var(--gold); border-radius: var(--radius-sm); padding: 12px 14px; margin: 12px 0; font-size: 14px; line-height: 1.5; }
 .notice p + p { margin-top: 8px; color: var(--text-muted); }
 .notice.danger { border-left-color: var(--danger); }
+.notice.look { border-left-color: var(--danger); border-left-style: dashed; font-weight: 600; }
 .notice a, .about-card a { color: inherit; font-weight: 700; }
 .send-status { background: var(--surface); border: 1px solid var(--danger); border-radius: var(--radius); padding: 14px; margin-top: 12px; font-size: 15px; line-height: 1.5; }
 .send-status.busy { border-color: var(--gold); }

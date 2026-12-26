@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { accepted, openApp } from './helpers/app.js';
+
+// The one setting for how close to a unit's rating a load may come.
+const ROOM = Number(/const ROOM_BELOW_RATING = ([\d.]+);/.exec(readFileSync(new URL('../miniapp/sizing.js', import.meta.url), 'utf8'))[1]);
 
 async function openSizer(t, options = {}) {
   const app = await openApp({ server: () => accepted(), ...options });
@@ -50,12 +54,12 @@ test('no mix of items, home size and coverage ever gets a unit too small for wha
   assert.equal(checked.wrong.length, 0);
 });
 
-test('Essentials Only with heat and a water heater gets a unit that can run both', async (t) => {
+test('heat and a water heater get a unit that can run both', async (t) => {
   const app = await openSizer(t);
   app.click('[data-size="under_1500"]');
   app.click('[data-label="Electric Furnace/Heat"]');
   app.click('[data-label="Electric Water Heater"]');
-  app.click('[data-coverage="essential"]');
+  app.click('[data-coverage="managed"]');
   app.click('#calculate-btn');
   assert.match(app.text('#load-summary'), /9\.8 kW/);
   assert.match(app.text('#recommended-gen'), /20kW Guardian/);
@@ -97,7 +101,7 @@ test('no model or price is ever shown until an item is picked', async (t) => {
   const app = await openSizer(t);
   assert.equal(size(app, { homeSize: '3500_4500', watts: [], coverage: 'full' }), null);
   for (const homeSize of ['', 'under_1500', '2500_3500', '3500_4500', 'over_4500', 'unknown']) {
-    for (const coverage of ['essential', 'managed', 'full']) {
+    for (const coverage of ['managed', 'full']) {
       if (homeSize) app.click(`[data-size="${homeSize}"]`);
       app.click(`[data-coverage="${coverage}"]`);
       app.click('#calculate-btn');
@@ -165,7 +169,7 @@ test('a home over 4,500 sq ft goes to an electrician: no model, no price, and th
   const app = await openSizer(t);
   pickItems(app, 'Refrigerator');
   app.click('[data-size="over_4500"]');
-  for (const coverage of ['essential', 'managed', 'full']) {
+  for (const coverage of ['managed', 'full']) {
     app.click(`[data-coverage="${coverage}"]`);
     app.click('#calculate-btn');
     assert.match(app.text('#sizing-too-big'), /electrician needs to size.*over 4,500 sq ft/i);
@@ -189,4 +193,64 @@ test('no home gets a smaller unit than its own rule allows, for any size up to 4
     assert.ok(load >= sqft * 1.5 && load >= watts + sqft * 0.5);
     if (recommended) assert.ok(recommended.kw * 1000 >= load);
   }
+});
+
+test('a load close to what the nearest unit is rated for goes to an electrician: no model, no price', async (t) => {
+  const app = await openSizer(t);
+  const room = ROOM;
+  assert.ok(room > 0 && room < 1);
+  // The 22 kW unit is the nearest for 14 to 22 kW. With the room left unused it is named up to 17.6 kW.
+  const named = size(app, { homeSize: 'under_1500', watts: [22000 * (1 - room) - 750], coverage: 'managed' });
+  assert.equal(named.recommended.model, '22kW Guardian');
+  assert.equal(named.closeToRating, false);
+  const close = size(app, { homeSize: 'under_1500', watts: [22000 * (1 - room) - 749], coverage: 'managed' });
+  assert.deepEqual([close.recommended, close.alternative, close.exceedsTool, close.closeToRating], [null, null, true, true]);
+
+  // The review's case: a load of 21,999 W used to get a 22 kW unit and a price.
+  const review = size(app, { homeSize: 'under_1500', watts: [21249], coverage: 'managed' });
+  assert.equal(review.watts, 21999);
+  assert.equal(review.recommended, null);
+
+  app.click('[data-size="under_1500"]');
+  for (const label of ['Central AC (5-ton)', 'Electric Furnace/Heat', 'Electric Range', 'Electric Water Heater']) app.click(`[data-label="${label}"]`);
+  app.click('#calculate-btn');
+  assert.match(app.text('#load-summary'), /19\.8 kW/);
+  assert.match(app.text('#sizing-too-big'), /electrician needs to size this one/i);
+  assert.match(app.text('#sizing-too-big'), /altitude, fuel and motor starting are not counted/);
+  for (const hidden of ['#recommended-gen', '#alt-gen', '#package-breakdown']) assert.equal(app.shown(hidden), false, hidden);
+  assert.doesNotMatch(app.text('#sizing-results'), /\$\d/);
+});
+
+test('no unit the app names is ever loaded past its rating less the room, for any mix', async (t) => {
+  const app = await openSizer(t);
+  const worst = app.window.eval(`(() => {
+    const items = [...document.querySelectorAll('.circuit-grid input')].map((box) => Number(box.value));
+    let worst = 0;
+    for (let mix = 1; mix < 2 ** items.length; mix += 1) {
+      const watts = items.filter((_, index) => mix & (1 << index));
+      for (const coverage of ['managed', 'full']) for (const homeSize of ['under_1500', '2500_3500', 'unknown']) {
+        const { recommended, watts: load } = sizeGenerator({ homeSize, watts, coverage });
+        if (recommended) worst = Math.max(worst, load / (recommended.kw * 1000));
+      }
+    }
+    return worst;
+  })()`);
+  assert.ok(worst <= 1 - ROOM, String(worst));
+});
+
+test('the wording does not promise a whole home, and says what is not counted and who confirms', async (t) => {
+  const app = await openSizer(t);
+  const screen = app.text('#screen-generator-sizing');
+  assert.doesNotMatch(screen, /Full Whole Home|Managed Whole Home|Essentials Only/i);
+  assert.match(screen, /not a whole-home size/i);
+  assert.deepEqual([...app.window.document.querySelectorAll('[data-coverage]')].map((button) => button.textContent.trim()),
+    ['The items I picked', 'The items I picked, plus 25% room'], 'two choices that give different answers');
+  app.click('[data-size="under_1500"]');
+  app.click('[data-label="Refrigerator"]');
+  app.click('[data-coverage="full"]');
+  app.click('#calculate-btn');
+  const note = app.text('#sizing-estimate-note');
+  for (const part of [/licensed electrician must confirm the size/i, /altitude/, /natural gas or propane/, /motors need to start/, /always applies in Colorado/, /not a whole-home size/]) assert.match(note, part);
+  assert.match(app.text('#load-summary'), /Counted: The items I picked, plus 25% room/);
+  assert.match(app.text('#recommended-gen'), /items you picked only\. An electrician confirms the size/);
 });

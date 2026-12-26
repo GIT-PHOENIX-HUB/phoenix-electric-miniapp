@@ -13,8 +13,8 @@ Shane merges and deploys it.
 | Customer intake | Done: shared contact details, and a chat that becomes a request |
 | Input checks, clear errors, retry | Done |
 | Phone layout | Done: checked in Chromium at 320 and 390 wide, dark and light. Not checked on a real phone |
-| Customer request → gateway → runtime | Done against a stand-in runtime |
-| Telegram notification to staff | Built in the bot, switched off until a chat ID is set |
+| Customer request → gateway → runtime | The runtime's form routes are placeholders, so the bot saves requests and alerts staff. Checked against the real runtime code with `npm run test:real` |
+| Telegram notification to staff | Built in the bot with retries. Off until a chat ID is set, and the app asks customers to call until then |
 | Move `server-handler.js` and `bot-commands.js` to the gateway repo | Done; old copies are in `archive/` |
 | CI on pull requests | Done: `.github/workflows/ci.yml` |
 | Agent rules | Done: `AGENTS.md`, `CLAUDE.md` |
@@ -34,9 +34,16 @@ decision before the tool can account for them:
 - Natural gas or propane
 - Starting power for motors such as A/C and pumps
 - The size of the electrical panel
-- Any load above 24 kW. The app gives no size and asks the customer to send their details
-- Home size alone. The rule counts half a watt per square foot, so a large home with no items picked still
-  gets the smallest unit. The app now says that is not a useful estimate, but the rule is unchanged
+- Any load of 22 kW or more. The app gives no size and asks the customer to send their details
+
+Rules in use that need an electrician's approval. Each takes the larger answer:
+
+- No coverage choice cuts the load. Essentials Only used to take 25% off, which could go below what was picked
+- A home counts for at least 1.5 watts per square foot, as in the runtime
+- Under 8 kW of load gets at least a 14 kW unit, under 14 kW at least 18 (shown as 20), under 22 kW at least 22,
+  as in the runtime. The 7, 10, 16 and 24 kW units are therefore never the first suggestion
+
+The runtime also has its own list of units and prices, different from this app's. Staff see what the customer saw.
 
 ## Stack decisions
 

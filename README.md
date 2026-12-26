@@ -36,6 +36,7 @@ archive/            replaced files, kept with notes
 npm ci
 npm run check         # lint and the main tests
 npm run test:fit      # real app + real bot + stand-in runtime; needs phoenix-echo-bot beside this repo
+npm run test:real     # real app + real bot + real runtime code; see the top of the test file
 npm run test:layout   # phone-sized browser; needs Playwright with Chromium
 ```
 

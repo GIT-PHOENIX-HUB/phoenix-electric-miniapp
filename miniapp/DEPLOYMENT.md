@@ -16,8 +16,8 @@ POST /api/miniapp/submit or /api/miniapp/chat
         ↓
 phoenix-echo-bot checks the Telegram signature and the details
         ↓
-Phoenix runtime intake, then a receipt back to the customer
-  (and a staff note in Telegram, if that is switched on)
+The bot saves the request, offers it to the Phoenix runtime, and alerts staff in Telegram.
+  The customer sees which of those really happened.
 ```
 
 ## Step 1: Upload the app files
@@ -61,17 +61,17 @@ Follow `runbooks/channels/MINI-APP.md` in `phoenix-echo-bot`.
 
 ## Step 5: Test
 1. Browser: https://echo.phoenixelectric.life/miniapp/ opens. Sending says to use Telegram. That is right.
-2. Telegram: Open @PhoenixEchoBot → tap menu button → send one test request → a receipt appears.
+2. Telegram: Open @PhoenixEchoBot → tap menu button → send one test request → Request Saved with a `PE-` number, and staff get a note with the same number.
 3. Deep link: https://t.me/PhoenixEchoBot?startapp=generator
 
-## Step 6: Make sure staff see everything
-A receipt means the runtime has the request. Maintenance notes, the preferred day, the circuits a customer
-picked and a map location sent with an address have no place there. **Do not open the app to customers
-until one of these is set up:**
-- the staff note is on (`PHOENIX_MINIAPP_NOTIFY_CHAT_ID` in `phoenix-echo-bot`), or
-- someone is named to read `.phoenix-sessions/miniapp-intake.jsonl` on the bot's server every day.
+## Step 6: Make sure a person gets every request
+The runtime does not store these forms yet, so **the staff alert is how the office finds out. Do not open the app
+to customers until it works.** Set `PHOENIX_MINIAPP_NOTIFY_CHAT_ID` in `phoenix-echo-bot`. While it is off, the app
+asks customers to call instead.
 
-To check it, send a test maintenance request with a note and a preferred day, and confirm staff can see both.
+To check it, send a test maintenance request with a note and a preferred day. Confirm that staff can see both, with
+the name, phone, address and reference number. The bot also keeps every request in full in
+`.phoenix-intake/requests.jsonl` on its server, readable only by the account that runs it.
 
 ## Direct Links
 ```

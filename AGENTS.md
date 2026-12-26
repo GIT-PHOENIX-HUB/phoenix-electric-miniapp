@@ -9,9 +9,11 @@ This is what Phoenix Electric's customers see. It is public, and so is the repo.
 - Never deploy or message a real person from here.
 
 ## What the app must never do
-- Say a request was received unless the bot answered `received: true`, which it does only
-  after the runtime accepts. A reference number may be missing. `tg.sendData` gives no result and does
+- Say a request was received unless the bot answered `received: true` with a receipt number.
+  `saved` and `alerted` both true means "saved, and our staff were alerted". Anything else means "please call". `tg.sendData` gives no result and does
   nothing unless the app was opened from a chat keyboard button, so it is never proof.
+- Show a generator model or price before an item is picked, or a unit smaller than what was picked.
+- Hide the 911 message when someone picks Emergency or types danger words.
 - Show a generator size without saying a licensed electrician must confirm it.
 - Invent a sizing rule. Add a missing one to the list in `BUILD_DOC.md` instead.
 - Call a visit booked. Staff confirm bookings.

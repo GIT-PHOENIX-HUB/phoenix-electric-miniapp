@@ -64,6 +64,15 @@ Follow `runbooks/channels/MINI-APP.md` in `phoenix-echo-bot`.
 2. Telegram: Open @PhoenixEchoBot → tap menu button → send one test request → a receipt appears.
 3. Deep link: https://t.me/PhoenixEchoBot?startapp=generator
 
+## Step 6: Make sure staff see everything
+A receipt means the runtime has the request. Maintenance notes, the preferred day, the circuits a customer
+picked and a map location sent with an address have no place there. **Do not open the app to customers
+until one of these is set up:**
+- the staff note is on (`PHOENIX_MINIAPP_NOTIFY_CHAT_ID` in `phoenix-echo-bot`), or
+- someone is named to read `.phoenix-sessions/miniapp-intake.jsonl` on the bot's server every day.
+
+To check it, send a test maintenance request with a note and a preferred day, and confirm staff can see both.
+
 ## Direct Links
 ```
 Main App:      https://t.me/PhoenixEchoBot?startapp

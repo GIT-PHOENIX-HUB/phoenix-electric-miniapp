@@ -73,7 +73,7 @@ for (const phone of [
     for (const screen of SCREENS) {
       await page.evaluate((id) => {
         navigateTo(id);
-        if (id === 'generator-sizing') { document.querySelector('[data-sqft="3000"]').click(); calculateGenerator(); }
+        if (id === 'generator-sizing') { document.querySelector('[data-label="Refrigerator"]').click(); calculateGenerator(); }
         if (id === 'maintenance') document.querySelector('[data-service="annual"]').click();
         if (id === 'service-request') {
           document.querySelector('[data-urgency="emergency"]').click();

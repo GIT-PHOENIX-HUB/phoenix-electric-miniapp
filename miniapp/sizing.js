@@ -1,7 +1,13 @@
 /* =============================================
    PHOENIX ELECTRIC — GENERATOR SIZING RULES
-   The same rules the app has always used, moved out of app.js so they can be
-   tested. This is an estimate. A licensed electrician must confirm the size.
+   This is an estimate. A licensed electrician must confirm the size.
+
+   Every rule here takes the larger answer:
+   - No coverage choice makes the load smaller than the items the customer picked.
+   - A home counts for at least MIN_WATTS_PER_SQFT, however few items are picked.
+   - The unit is never smaller than SMALLEST_KW_FOR_LOAD allows.
+   The last two come from size_generator in the Phoenix runtime's
+   pricing_engine.py, so the app never suggests less than the office system does.
 
    MISSING, never guessed: rules for altitude, natural gas or propane, motor
    starting power, service panel size, and any load above the largest unit
@@ -29,28 +35,46 @@ const INSTALL_PACKAGE = [
 ];
 
 const COVERAGE = {
-  essential: { name: 'Essentials Only', multiplier: 0.75 },
+  essential: { name: 'Essentials Only', multiplier: 1.0 },
   managed: { name: 'Managed Whole Home', multiplier: 1.0 },
   full: { name: 'Full Whole Home', multiplier: 1.25 }
 };
 const BASE_WATTS_PER_SQFT = 0.5;
+const MIN_WATTS_PER_SQFT = 1.5;
+// Loads below `under` watts need at least `kw`. The runtime's largest unit, 26 kW, is
+// not in the list above, so those loads get no suggestion.
+const SMALLEST_KW_FOR_LOAD = [
+  { under: 8000, kw: 14 },
+  { under: 14000, kw: 18 },
+  { under: 22000, kw: 22 },
+  { under: Infinity, kw: 26 }
+];
 
 /**
  * @param {{sqft: number, watts: number[], coverage: string}} input
- * @returns the load and the smallest unit that covers it. `recommended` is null
- *   and `exceedsTool` true when no unit in the list is big enough.
+ * @returns null when no item was picked: home size alone says nothing useful.
+ *   Otherwise the load and the unit to suggest. `recommended` is null and
+ *   `exceedsTool` true when no unit in the list is big enough.
  */
 function sizeGenerator({ sqft, watts, coverage }) {
+  if (watts.length === 0) return null;
   const picked = watts.reduce((sum, value) => sum + value, 0);
   const base = Math.round((sqft || 0) * BASE_WATTS_PER_SQFT);
-  const adjusted = Math.round((picked + base) * COVERAGE[coverage].multiplier);
-  const requiredKW = Math.ceil(adjusted / 1000);
+  const adjusted = Math.max(
+    Math.round((picked + base) * COVERAGE[coverage].multiplier),
+    Math.round((sqft || 0) * MIN_WATTS_PER_SQFT)
+  );
+  const requiredKW = Math.max(
+    Math.ceil(adjusted / 1000),
+    SMALLEST_KW_FOR_LOAD.find((band) => adjusted < band.under).kw
+  );
   const index = GENERATORS.findIndex((unit) => unit.kw >= requiredKW);
   return {
+    pickedWatts: picked,
     watts: adjusted,
     requiredKW,
     recommended: GENERATORS[index] || null,
-    alternative: index === -1 ? null : GENERATORS[index + 1] || GENERATORS[index - 1],
+    alternative: index === -1 ? null : GENERATORS[index + 1] || null,
     exceedsTool: index === -1
   };
 }

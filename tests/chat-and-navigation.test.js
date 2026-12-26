@@ -38,7 +38,7 @@ test('when the chat fails or stalls, the question is handed back to send again',
   ]) {
     const app = await openChat(t, { server });
     ask(app, 'Hello?');
-    await app.until(() => /955-0284/.test(app.text('#chat-messages')));
+    await app.until(() => /441-7499/.test(app.text('#chat-messages')));
     await app.until(() => !app.$('#chat-send').disabled);
     assert.equal(app.$('#chat-input').value, 'Hello?');
     assert.equal(app.shown('#chat-typing'), false);
@@ -52,7 +52,7 @@ test('a failed question has Try Again and a phone link, and is asked once', asyn
   await app.until(() => app.shown('#chat-messages .retry-btn'), 'Try Again');
   // One send per tap: the assistant would remember an automatic repeat as a second question.
   assert.equal(app.requests.length, 1);
-  assert.equal(app.$('#chat-messages .call-link').getAttribute('href'), 'tel:+17209550284');
+  assert.equal(app.$('#chat-messages .call-link').getAttribute('href'), 'tel:+17204417499');
   app.type('#chat-input', 'something typed meanwhile');
   up = true;
   app.click('#chat-messages .retry-btn');
@@ -81,10 +81,16 @@ test('a long chat keeps every word and asks the customer to shorten it', async (
   await app.until(() => app.screen() === 'success');
 });
 
+test('danger words in the chat show 911 at once, whatever the server does', async (t) => {
+  const app = await openChat(t, { server: () => new Promise(() => {}) });
+  ask(app, 'There are sparks from my outlet');
+  assert.match(app.text('#chat-messages'), /Leave the area now and call 911 first/);
+});
+
 test('chat without a Telegram sign-in explains itself and sends nothing', async (t) => {
   const app = await openChat(t, { telegram: { initData: '' }, server: () => answer('x') });
   ask(app, 'Hello?');
-  await app.until(() => /955-0284/.test(app.text('#chat-messages')));
+  await app.until(() => /441-7499/.test(app.text('#chat-messages')));
   assert.equal(app.requests.length, 0);
 });
 

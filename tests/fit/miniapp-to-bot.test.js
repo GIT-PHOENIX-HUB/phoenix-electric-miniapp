@@ -14,26 +14,36 @@ const botDir = resolve(process.env.ECHO_BOT_DIR || fileURLToPath(new URL('../../
 const helpers = resolve(botDir, 'tests/helpers/stand-ins.js');
 // Fail rather than skip: a fit test that quietly did not run proves nothing.
 if (!existsSync(helpers)) throw new Error(`No phoenix-echo-bot build with stand-ins at ${botDir}. Set ECHO_BOT_DIR.`);
-const { signInitData, startGateway, startStandInModel, startStandInRuntime } = await import(pathToFileURL(helpers));
+const { signInitData, startGateway, startStandInModel, startStandInRuntime, startStandInTelegram } = await import(pathToFileURL(helpers));
 
 let runtime;
 let model;
+let telegram;
 let gateway;
 before(async () => {
-  [runtime, model] = await Promise.all([startStandInRuntime(), startStandInModel()]);
-  gateway = await startGateway({ runtimeUrl: runtime.url, modelUrl: model.url });
+  [runtime, model, telegram] = await Promise.all([startStandInRuntime(), startStandInModel(), startStandInTelegram()]);
+  gateway = await startGateway({
+    runtimeUrl: runtime.url,
+    modelUrl: model.url,
+    env: {
+      PHOENIX_TELEGRAM_ENABLED: 'true', PHOENIX_TELEGRAM_API_BASE_URL: telegram.url, PHOENIX_MINIAPP_NOTIFY_CHAT_ID: '99'
+    }
+  });
 });
 after(async () => {
   await gateway?.close();
-  await Promise.all([runtime?.close(), model?.close()]);
+  await Promise.all([runtime?.close(), model?.close(), telegram?.close()]);
 });
 beforeEach(() => {
   runtime.state.mode = 'ok';
   runtime.state.requests.length = 0;
+  telegram.state.failFor = [];
+  telegram.state.sent.length = 0;
 });
 
 async function open(t, screen, { initData = signInitData(), afterAnswer = (answer) => answer } = {}) {
   const app = await openApp({
+    speed: 5,
     telegram: { initData },
     server: async (path, body, init) => {
       const response = await fetch(gateway.url + path, { method: 'POST', headers: init.headers, body: init.body });
@@ -107,16 +117,61 @@ test('repeated request: the answer is lost, the app retries, one job is stored',
   assert.match(app.text('#success-reference'), /R-1/);
 });
 
-test('server down: the app says it was not sent, and Try Again works once it is back', async (t) => {
+test('server down: the request is saved and staff are told, and the app says exactly that', async (t) => {
   runtime.state.mode = 'down';
   const app = await open(t, 'service-request');
   fill.service(app);
   app.click('#service-submit');
-  await app.until(() => app.shown('#screen-service-request .retry-btn'), 'retry button');
-  assert.equal(app.screen(), 'service-request');
-  runtime.state.mode = 'ok';
+  await app.until(() => app.screen() === 'success');
+  assert.match(app.text('#screen-success'), /Request Saved.*alerted our staff.*PE-\w{8}/);
+  assert.match(telegram.state.sent[0].text, /\(720\) 555-0123/);
+});
+
+test('no person can be told: the app says to call, and Try Again works once staff can be reached', async (t) => {
+  runtime.state.mode = 'scaffold';
+  telegram.state.failFor = ['99'];
+  const app = await open(t, 'service-request');
+  fill.service(app);
+  app.click('#service-submit');
+  await app.until(() => app.shown('#screen-service-request .retry-btn'), 'retry button', 8000);
+  assert.match(app.text('#screen-service-request .send-status'), /call us now.*no person has been told/i);
+  telegram.state.failFor = [];
   app.click('#screen-service-request .retry-btn');
   await app.until(() => app.screen() === 'success');
+  assert.match(app.text('#success-title'), /Request Saved/);
+});
+
+test('the office sees the same generator, load and total as the customer', async (t) => {
+  runtime.state.mode = 'scaffold';
+  const app = await open(t, 'generator-sizing');
+  fill.generator(app);
+  const shown = app.text('#sizing-results');
+  app.click('#gen-submit');
+  await app.until(() => app.screen() === 'success');
+  const note = telegram.state.sent[0].text;
+  assert.match(shown, /Generac 14kW Guardian.*\$13,517\.76/);
+  assert.match(shown, /5\.3 kW/);
+  for (const part of ['Customer was shown: Generac 14kW Guardian', 'Total shown: $13517.76', 'Load: 5.3 kW']) {
+    assert.ok(note.includes(part), part);
+  }
+});
+
+test('the app and the bot agree on which words mean danger', async (t) => {
+  const { looksLikeEmergency } = await import(pathToFileURL(resolve(botDir, 'src/emergency.js')));
+  const app = await open(t, 'home');
+  for (const [text, expected] of [
+    ['my panel is smoking', true], ['downed power line', true], ['I smell gas', true], ['the line is down', true], ['I got shocked', true],
+    ['the smoke alarm is going off', true], ['hay humo', true], ['install smoke detectors', false], ['spark plugs', false],
+    ['burned out light', false], ['natural gas generator', false], ['', false]
+  ]) {
+    assert.equal(looksLikeEmergency(text), expected, text);
+    assert.equal(app.window.looksLikeEmergency(text), expected, text);
+  }
+  const patterns = (source) => source.slice(source.indexOf('const ALARM ='), source.indexOf('];', source.indexOf('const DANGER')));
+  assert.equal(
+    patterns(readFileSync(new URL('../../miniapp/app.js', import.meta.url), 'utf8')),
+    patterns(readFileSync(resolve(botDir, 'src/emergency.js'), 'utf8'))
+  );
 });
 
 test('an expired sign-in tells the customer to reopen the app', async (t) => {

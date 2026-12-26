@@ -10,7 +10,7 @@ const CONFIG = {
   })(),
   company: {
     name: 'Phoenix Electric LLC',
-    phone: '(720) 955-0284',
+    phone: '(720) 441-7499',
     license: 'Colorado #101501',
     serviceArea: 'Denver Metro & Northern Colorado'
   }

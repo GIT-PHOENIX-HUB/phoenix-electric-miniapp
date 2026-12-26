@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "test": "node --test tests/*.test.js",
     "test:fit": "node --test tests/fit/*.test.js",
+    "test:real": "node --test tests/real-runtime/*.test.js",
     "test:layout": "node --test tests/layout/*.test.js",
     "check": "npm run lint && npm test"
   },

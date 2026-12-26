@@ -32,9 +32,10 @@ export function standInTelegram(overrides = {}) {
 
 /**
  * `server(path, body, init)` returns { status, body }, or throws to act as a
- * dead connection. Waits inside the app run 100 times faster than real time.
+ * dead connection. Waits inside the app run `speed` times faster than real time.
+ * Use 1 when the server is a real one that needs real time to answer.
  */
-export async function openApp({ telegram = {}, noTelegram = false, server, url = 'https://app.example/miniapp/' } = {}) {
+export async function openApp({ telegram = {}, noTelegram = false, speed = 100, server, url = 'https://app.example/miniapp/' } = {}) {
   const requests = [];
   const errors = [];
   const { tg, calls } = standInTelegram(telegram);
@@ -49,7 +50,7 @@ export async function openApp({ telegram = {}, noTelegram = false, server, url =
   window.scrollTo = () => {};
   window.Element.prototype.scrollIntoView = () => {};
   const realSetTimeout = window.setTimeout.bind(window);
-  window.setTimeout = (fn, ms = 0) => realSetTimeout(fn, ms / 100);
+  window.setTimeout = (fn, ms = 0) => realSetTimeout(fn, ms / speed);
   window.fetch = async (target, init) => {
     const path = new URL(target).pathname;
     const body = JSON.parse(init.body);
@@ -108,8 +109,8 @@ export async function openApp({ telegram = {}, noTelegram = false, server, url =
       }
       return Boolean(window.document.querySelector(selector));
     },
-    until: async (check, what = 'condition') => {
-      const deadline = Date.now() + 3000;
+    until: async (check, what = 'condition', limitMs = 3000) => {
+      const deadline = Date.now() + limitMs;
       while (!check()) {
         if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
         await new Promise((resolve) => setTimeout(resolve, 5));
@@ -122,6 +123,12 @@ export async function openApp({ telegram = {}, noTelegram = false, server, url =
 export const accepted = (receipt = 'R-1') => ({
   status: 200,
   body: { success: true, data: { received: true, receipt: { receipt_id: receipt } } }
+});
+
+/** What the bot answers when it saved the request itself. */
+export const savedOnBot = ({ alerted = true, saved = true, reference = 'PE-TEST2345' } = {}) => ({
+  status: saved && alerted ? 200 : 503,
+  body: { success: saved && alerted, data: { received: false, saved, alerted, ...(saved && { reference }) } }
 });
 
 export const fill = {

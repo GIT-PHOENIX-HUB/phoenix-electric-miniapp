@@ -129,8 +129,8 @@
             </button>
           </div>
           <p id="emergency-note" class="notice danger" role="alert" hidden>
-            Smoke, fire, sparks or a shock? Get to safety and call <a href="tel:911">911</a> first.
-            Then call us now at <a href="tel:+17209550284">(720) 955-0284</a>.
+            Smoke, fire, sparks, a shock, a downed line or a gas smell? Leave the area now and call <a href="tel:911">911</a> first.
+            Once you are safe, call us at <a href="tel:+17204417499">(720) 441-7499</a>.
           </p>
         </div>
         <div class="form-group" id="service-property-group">
@@ -240,7 +240,7 @@
           </div>
           <div id="sizing-estimate-note" class="notice">
             <p><strong>This is an estimate. A licensed electrician must confirm the size</strong> before you buy or install a generator.</p>
-            <p id="sizing-lights-only" hidden><strong>You did not pick any items to keep on,</strong> so this only covers a small allowance for your home's size. Pick items above, such as A/C, heat or a range, for a useful estimate.</p>
+            <p>It covers only the items you picked and a small allowance for your home's size, whichever coverage you chose.</p>
             <p>Not counted here: altitude, natural gas or propane, the extra power motors need to start, and the size of your electrical panel.</p>
           </div>
           <div id="sizing-too-big" class="gen-card recommended" style="display:none;">
@@ -360,6 +360,10 @@
           <div class="form-group">
             <label for="maint-notes">Notes (optional)</label>
             <textarea id="maint-notes" maxlength="2000" placeholder="Any details about the issue..." rows="2"></textarea>
+            <p id="maint-emergency-note" class="notice danger" role="alert" hidden>
+              Smoke, fire, sparks, a shock, a downed line or a gas smell? Leave the area now and call <a href="tel:911">911</a> first.
+              Once you are safe, call us at <a href="tel:+17204417499">(720) 441-7499</a>.
+            </p>
           </div>
           <button id="maint-submit" class="submit-btn" onclick="submitMaintRequest()">
             Request Booking &#10148;
@@ -390,7 +394,7 @@
         </div>
         <div class="about-card">
           <h3>&#128222; Contact</h3>
-          <p><strong>Phone:</strong> <a href="tel:+17209550284">(720) 955-0284</a></p>
+          <p><strong>Phone:</strong> <a href="tel:+17204417499">(720) 441-7499</a></p>
           <p><strong>Team:</strong> 18 field electricians</p>
         </div>
         <div class="about-services">
@@ -421,7 +425,7 @@
       </div>
       <div class="screen-body chat-body">
         <div id="chat-messages" class="chat-messages" role="log" aria-live="polite">
-          <div class="chat-bubble ai">Hi! I'm Phoenix Electric's automated assistant. Ask me about our services or your generator. I can't book visits or give prices. For those, send a request or call (720) 955-0284.</div>
+          <div class="chat-bubble ai">Hi! I'm Phoenix Electric's automated assistant. Ask me about our services or your generator. I can't book visits or give prices. For those, send a request or call (720) 441-7499.</div>
         </div>
         <div id="chat-typing" class="chat-typing" style="display:none;">Phoenix is typing&hellip;</div>
         <button id="chat-to-request" type="button" class="location-btn" onclick="chatToRequest()" hidden>
@@ -438,7 +442,11 @@
     <div id="screen-success" class="screen">
       <div class="success-content">
         <div class="success-icon">&#10004;</div>
-        <h2>Request Received</h2>
+        <h2 id="success-title">Request Received</h2>
+        <p id="success-emergency" class="notice danger" role="alert" hidden>
+          Smoke, fire, sparks, a shock, a downed line or a gas smell? Leave the area now and call <a href="tel:911">911</a> first.
+          Once you are safe, call us at <a href="tel:+17204417499">(720) 441-7499</a>.
+        </p>
         <p id="success-message"></p>
         <p id="success-reference" class="reference"></p>
         <button class="action-btn primary" onclick="navigateTo('home')" style="margin-top:30px;">

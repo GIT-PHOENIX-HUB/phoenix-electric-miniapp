@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { accepted, fill, openApp } from './helpers/app.js';
+import { accepted, fill, openApp, savedOnBot } from './helpers/app.js';
 
 const contract = JSON.parse(readFileSync(new URL('../contract/submissions.json', import.meta.url), 'utf8'));
 const FORMS = [
@@ -47,8 +47,8 @@ for (const form of FORMS) {
     await app.until(() => app.shown(`${status} .retry-btn`), 'retry button');
     assert.equal(app.requests.length, 3);
     assert.equal(app.screen(), form.screen);
-    assert.match(app.text(status), /not sent/i);
-    assert.match(app.text(status), /\(720\) 955-0284/);
+    assert.match(app.text(status), /could not confirm that your request arrived/i);
+    assert.match(app.text(status), /\(720\) 441-7499/);
     assert.equal(app.calls.sendData.length, 0);
     assert.equal(app.$(form.phone).value, '(720) 555-0123');
 
@@ -97,8 +97,8 @@ test('a missing choice is announced with the button that gets focus', async (t) 
   assert.equal(focused.getAttribute('aria-describedby'), null);
 });
 
-test('any reference the bot can return is shown, and an accepted request without one is still accepted', async (t) => {
-  for (const [receipt, shown] of [[{ approval_id: 'A-9' }, 'Reference: A-9'], [{ status: 'queued' }, ''], [undefined, '']]) {
+test('any reference the bot can return is shown', async (t) => {
+  for (const [receipt, shown] of [[{ approval_id: 'A-9' }, 'Reference: A-9'], [{ id: 7 }, 'Reference: 7']]) {
     const app = await openForm(service, { server: () => ({ status: 200, body: { success: true, data: { received: true, receipt } } }) });
     t.after(app.close);
     fill.service(app);
@@ -106,6 +106,77 @@ test('any reference the bot can return is shown, and an accepted request without
     await app.until(() => app.screen() === 'success');
     assert.equal(app.text('#success-reference'), shown);
   }
+});
+
+test('an answer without a receipt number is not shown as success', async (t) => {
+  for (const receipt of [{ status: 'queued' }, undefined]) {
+    const app = await openForm(service, { server: () => ({ status: 200, body: { success: true, data: { received: true, receipt } } }) });
+    t.after(app.close);
+    fill.service(app);
+    app.click('#service-submit');
+    await app.until(() => app.shown('#screen-service-request .call-link'));
+    assert.equal(app.screen(), 'service-request');
+    assert.match(app.text('#screen-service-request .send-status'), /could not confirm.*call/i);
+    assert.equal(app.requests.length, 1);
+  }
+});
+
+for (const form of FORMS) {
+  test(`${form.kind}: saved and sent to staff is shown as exactly that, never as received`, async (t) => {
+    const app = await openForm(form, { server: () => savedOnBot() });
+    t.after(app.close);
+    form.fill(app);
+    app.click(form.submit);
+    await app.until(() => app.screen() === 'success');
+    const words = app.text('#screen-success');
+    assert.match(words, /Request Saved.*alerted our staff.*Nothing is booked yet.*441-7499.*PE-TEST2345/);
+    assert.doesNotMatch(words, /received|we have your/i);
+  });
+
+  test(`${form.kind}: when no person was told, or nothing was saved, the customer is told to call`, async (t) => {
+    for (const [answer, words] of [
+      [savedOnBot({ alerted: false }), /call us now.*PE-TEST2345.*no person has been told/i],
+      [savedOnBot({ saved: false, alerted: false }), /not saved.*call us/i],
+      [savedOnBot({ saved: false, alerted: true }), /not saved.*call us/i]
+    ]) {
+      const app = await openForm(form, { server: () => answer });
+      t.after(app.close);
+      form.fill(app);
+      app.click(form.submit);
+      const status = `#screen-${form.screen} .send-status`;
+      await app.until(() => app.shown(`${status} .call-link`));
+      assert.equal(app.screen(), form.screen);
+      assert.match(app.text(status), words);
+      assert.equal(app.$(`${status} .call-link`).getAttribute('href'), 'tel:+17204417499');
+      assert.equal(app.requests.length, 1);
+    }
+  });
+}
+
+test('an emergency always shows 911 first: before sending, on every result, picked or only typed', async (t) => {
+  const answers = [accepted(), savedOnBot(), savedOnBot({ alerted: false }), savedOnBot({ saved: false }), { status: 401, body: {} }, { status: 502, body: {} }];
+  for (const typed of [false, true]) {
+    for (const answer of answers) {
+      const app = await openForm(service, { server: () => answer });
+      t.after(app.close);
+      fill.service(app);
+      if (typed) app.type('#service-notes', 'My panel is smoking');
+      else app.click('[data-urgency="emergency"]');
+      assert.equal(app.shown('#emergency-note'), true);
+      app.click('#service-submit');
+      const box = '#screen-service-request .send-status';
+      await app.until(() => app.screen() === 'success' || app.shown(`${box} .call-link`));
+      const where = app.screen() === 'success' ? '#success-emergency' : `${box} .danger`;
+      assert.equal(app.shown(where), true);
+      assert.match(app.text(where), /Leave the area now and call 911 first/);
+    }
+  }
+  const booking = await openForm(maintenance, { server: () => savedOnBot() });
+  t.after(booking.close);
+  fill.maintenance(booking);
+  assert.equal(booking.shown('#maint-emergency-note'), false);
+  booking.type('#maint-notes', 'I smell gas by the generator');
+  assert.equal(booking.shown('#maint-emergency-note'), true);
 });
 
 test('double tapping submit sends one request', async (t) => {
@@ -194,7 +265,7 @@ test('problems the server finds are shown on the right field', async (t) => {
 });
 
 test('an old sign-in and too many requests each say what to do, without hammering the server', async (t) => {
-  for (const [status, words] of [[401, /close this app and open it again/i], [429, /wait a minute/i]]) {
+  for (const [status, words] of [[401, /close this app and open it again/i], [403, /set up wrong on our side.*call us/i], [429, /wait a minute/i]]) {
     const app = await openForm(service, { server: () => ({ status, body: {} }) });
     t.after(app.close);
     fill.service(app);
@@ -224,7 +295,7 @@ test('opened outside Telegram, the app says it cannot send and gives the phone n
     fill.service(app);
     app.click('#service-submit');
     await app.until(() => /Telegram/.test(app.text('#screen-service-request .send-status')));
-    assert.match(app.text('#screen-service-request .send-status'), /955-0284/);
+    assert.match(app.text('#screen-service-request .send-status'), /441-7499/);
     assert.equal(app.requests.length + app.calls.sendData.length, 0);
     assert.deepEqual(app.errors, []);
   }
@@ -236,7 +307,7 @@ test('choosing Emergency tells the customer to call', async (t) => {
   assert.equal(app.shown('#emergency-note'), false);
   app.click('[data-urgency="emergency"]');
   assert.equal(app.shown('#emergency-note'), true);
-  assert.match(app.text('#emergency-note'), /911.*\(720\) 955-0284/);
+  assert.match(app.text('#emergency-note'), /911.*\(720\) 441-7499/);
 });
 
 test('a shared location is sent, and a refused one is explained', async (t) => {

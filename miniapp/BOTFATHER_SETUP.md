@@ -3,7 +3,7 @@
 ## 1. Bot Identity
 - `/setname` → Phoenix Electric ⚡
 - `/setdescription` → Licensed Colorado Electrical Contractor & Authorized Generac Dealer. Request service, size a generator, or book maintenance instantly.
-- `/setabouttext` → 🔥 Phoenix Electric LLC | ⚡ CO License #101501 | Top 1% Contractor | ⛑️ Authorized Generac Sales & Service | 📍 Denver Metro & Northern Colorado | 📞 (720) 955-0284
+- `/setabouttext` → 🔥 Phoenix Electric LLC | ⚡ CO License #101501 | Top 1% Contractor | ⛑️ Authorized Generac Sales & Service | 📍 Denver Metro & Northern Colorado | 📞 (720) 441-7499
 
 ## 2. Bot Profile Picture
 - `/setuserpic` → Upload phoenix-icon-4k-transparent.png

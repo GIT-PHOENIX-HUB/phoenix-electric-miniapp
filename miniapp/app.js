@@ -3,8 +3,8 @@
    app.js — The Brain
    ============================================= */
 
-const PHONE = '(720) 955-0284';
-const PHONE_LINK = 'tel:+17209550284';
+const PHONE = '(720) 441-7499';
+const PHONE_LINK = 'tel:+17204417499';
 
 // ── Initialize Telegram WebApp ──
 // Outside Telegram, or if Telegram's script did not load, the screens still work
@@ -36,6 +36,32 @@ const MAINT_SERVICES = {
   warranty: { name: 'Extended Warranty Processing', price: '$105.00', code: 'GEN_WARRANTY_EXT' },
   repair:   { name: 'Repair / Troubleshooting', price: 'Quote required', code: 'GEN_REPAIR' }
 };
+
+// ── Danger words ──
+// The same patterns as src/emergency.js in phoenix-echo-bot. test:fit checks that both
+// give the same answer. An unneeded warning costs a moment; a missed one can cost a life.
+const ALARM = /\b(?:smoke|fire|co|carbon monoxide|gas)(?:\s*(?:\/|and|&)\s*(?:smoke|co|carbon monoxide))?\s*(?:detector|alarm|sensor)s?\b/g;
+const ALARM_SOUNDING = /going off|goes off|went off|sounding|ringing|beeping|chirping|blaring/;
+const HARMLESS = /\bfire\s?(?:place|pit|wood)s?\b|\bfire(?:-|\s)rated\b|\bfires? up\b|\bspark\s?plugs?\b|\bburn(?:ed|t)[\s-]out\b/g;
+const DANGER = [
+  /\bsmok(?:e|es|ed|ey|y|ing)\b|\bfires?\b|\bflam(?:e|es|ing)\b|\bburn(?:s|ing|ed|t)\b|\bscorch/,
+  /\bspark(?:s|ed|y|ing)?\b|\barcing\b|\bmelt(?:s|ed|ing)\b|\bexplo(?:de|ded|ding|sion)/,
+  /\bshock(?:s|ed|ing)?\b|\belectrocut|\bzapped\b|\bcarbon monoxide\b|\b911\b/,
+  /\b(?:down(?:ed)?|fallen|hanging|live|exposed)\s+(?:power\s?|electric(?:al)?\s)?(?:line|wire|cable)s?\b/,
+  /\b(?:line|wire|cable|pole)s?\s+(?:(?:is|are|has|have|just)\s+)*(?:down|fell|fallen|came down)\b/,
+  /\bgas\s+(?:smell|leak|odou?r)|\b(?:smell|odou?r)\w*\s+(?:\w+\s+){0,2}(?:gas|propane)\b|\b(?:gas|propane)\b.{0,15}\bleak|\bleak\w*\s+(?:gas|propane)\b/,
+  /\b(?:humo|fuego|incendio|chispas?|quemad[oa]|quemando|emergencia)\b|\b(?:olor|huele) a gas\b/
+];
+
+function looksLikeEmergency(value) {
+  let text = String(value ?? '').toLowerCase();
+  if (!ALARM_SOUNDING.test(text)) text = text.replace(ALARM, ' ');
+  text = text.replace(HARMLESS, ' ');
+  return DANGER.some((pattern) => pattern.test(text));
+}
+
+const SAFETY_FIRST = 'Smoke, fire, sparks, a shock, a downed line or a gas smell? '
+  + `Leave the area now and call 911 first. Once you are safe, call us at ${PHONE}.`;
 
 // ── State ──
 const state = {
@@ -105,7 +131,13 @@ function selectCategory(btn) {
 function selectUrgency(btn) {
   pick(btn, '.urgency-row');
   state.urgency = btn.dataset.urgency;
-  byId('emergency-note').hidden = state.urgency !== 'emergency';
+  updateEmergencyNotes();
+}
+
+/** Show the 911 notice as soon as the customer picks Emergency or types danger words. */
+function updateEmergencyNotes() {
+  byId('emergency-note').hidden = state.urgency !== 'emergency' && !looksLikeEmergency(inputValue('service-notes'));
+  byId('maint-emergency-note').hidden = !looksLikeEmergency(inputValue('maint-notes'));
 }
 
 function selectProperty(btn) {
@@ -225,9 +257,8 @@ function submitServiceRequest() {
     data,
     button: byId('service-submit'),
     fields: SERVICE_FIELDS,
-    success: data.urgency === 'emergency'
-      ? `We have your request. For an emergency, please also call us now at ${PHONE}.`
-      : 'We have your request. Phoenix Electric will contact you to follow up.'
+    emergency: data.urgency === 'emergency' || looksLikeEmergency(data.notes),
+    success: 'We have your request. Phoenix Electric will contact you to follow up.'
   });
 }
 
@@ -262,10 +293,10 @@ function packageRow(label, amount) {
 
 function calculateGenerator() {
   const checked = [...document.querySelectorAll('.circuit-grid input:checked')];
-  if (checked.length === 0 && !state.sqft) {
+  if (checked.length === 0) {
     clearSizing();
     showErrors({ calc: 'sizing-calc-group' }, {
-      calc: 'Please choose your home size or at least one item to keep on.'
+      calc: `Please pick at least one item to keep on. Home size alone is not enough to suggest a generator. Not sure? Call us at ${PHONE}.`
     });
     return;
   }
@@ -279,39 +310,39 @@ function calculateGenerator() {
 
   byId('load-summary').innerHTML =
     `Estimated load: <strong>${(result.watts / 1000).toFixed(1)} kW</strong> (${result.watts.toLocaleString()}W)<br>` +
-    `Items picked: ${circuits.length > 0 ? circuits.join(', ') : 'Based on home size'}<br>` +
+    `Items picked: ${circuits.join(', ')}<br>` +
     `Coverage: ${COVERAGE[state.coverage].name}`;
 
-  byId('sizing-lights-only').hidden = circuits.length > 0;
   byId('sizing-too-big').style.display = result.exceedsTool ? 'block' : 'none';
   for (const id of ['recommended-gen', 'alt-gen', 'package-breakdown']) {
     byId(id).style.display = result.exceedsTool ? 'none' : 'block';
   }
 
+  let total = null;
   if (!result.exceedsTool) {
     byId('recommended-gen').innerHTML = `
       <div class="gen-badge">★ Suggested size</div>
       <div class="gen-model">Generac ${recommended.model}</div>
-      <div class="gen-detail">${recommended.kw} kW — Powers ${recommended.kw >= 20 ? 'large homes, dual HVAC, pools' : recommended.kw >= 14 ? 'average to large homes with A/C' : 'essential circuits and select appliances'}</div>
+      <div class="gen-detail">${recommended.kw} kW — Estimated for the items you picked</div>
       <div class="gen-detail">${recommended.labor} hours typical install time</div>
       <div class="gen-price">${money(recommended.list)} <small>generator unit</small></div>`;
 
-    const bigger = alternative.kw > recommended.kw;
-    byId('alt-gen').innerHTML = `
-      <div class="gen-badge">${bigger ? '↑ Next Size Up' : '↓ Smaller Option'}</div>
+    byId('alt-gen').style.display = alternative ? 'block' : 'none';
+    byId('alt-gen').innerHTML = !alternative ? '' : `
+      <div class="gen-badge">↑ Next Size Up</div>
       <div class="gen-model">Generac ${alternative.model}</div>
-      <div class="gen-detail">${alternative.kw} kW — ${bigger ? 'Extra headroom for future additions' : 'Costs less, but may not run everything you picked'}</div>
+      <div class="gen-detail">${alternative.kw} kW — Extra headroom for future additions</div>
       <div class="gen-price">${money(alternative.list)} <small>generator unit</small></div>`;
 
     byId('package-items').innerHTML = packageRow(`Generac ${recommended.model}`, recommended.list)
       + INSTALL_PACKAGE.map((item) => packageRow(item.name, item.list)).join('');
-    const total = INSTALL_PACKAGE.reduce((sum, item) => sum + item.list, recommended.list);
+    total = Number(INSTALL_PACKAGE.reduce((sum, item) => sum + item.list, recommended.list).toFixed(2));
     byId('package-total').innerHTML = `
       <span class="total-label">Estimated Total</span>
       <span class="total-amount">${money(total)}</span>`;
   }
 
-  state.genResult = { ...result, circuits, coverage: state.coverage, sqft: state.sqft || 0 };
+  state.genResult = { ...result, total, circuits, coverage: state.coverage, sqft: state.sqft || 0 };
   const results = byId('sizing-results');
   results.style.display = 'block';
   results.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -333,6 +364,7 @@ function submitGeneratorLead() {
     name: inputValue('gen-name'),
     phone: inputValue('gen-phone'),
     sqft: result.sqft,
+    pickedWatts: result.pickedWatts,
     totalLoadWatts: result.watts,
     requiredKW: result.requiredKW,
     coverage: result.coverage,
@@ -340,6 +372,7 @@ function submitGeneratorLead() {
     recommended: result.recommended?.model ?? null,
     recommendedKW: result.recommended?.kw ?? null,
     alternative: result.alternative?.model ?? null,
+    estimatedTotal: result.total,
     exceedsTool: result.exceedsTool
   };
   if (!showErrors(GENERATOR_FIELDS, contactProblems(data))) return;
@@ -409,12 +442,13 @@ function submitMaintRequest() {
     data,
     button: byId('maint-submit'),
     fields: MAINT_FIELDS,
+    emergency: looksLikeEmergency(data.notes),
     success: `We have your ${service.name} request. It is not booked until we confirm a time with you.`
   });
 }
 
 // ── Sending a request ──
-const SEND_TIMEOUT_MS = 15000;
+const SEND_TIMEOUT_MS = 25000; // the bot asks the runtime, saves, then alerts staff
 const RETRY_WAITS_MS = [1000, 3000];
 const SEND_DATA_LIMIT_BYTES = 4096; // Telegram's limit for sendData
 
@@ -453,12 +487,18 @@ async function postJson(path, body, timeoutMs) {
   }
 }
 
-function showStatus(button, message, { retry = null, call = false, busy = false } = {}) {
+function showStatus(button, message, { retry = null, call = false, busy = false, emergency = false } = {}) {
   const box = button.parentElement.querySelector('.send-status');
   box.replaceChildren();
   box.hidden = !message;
   box.classList.toggle('busy', busy);
   if (!message) return;
+  if (emergency) {
+    const warning = document.createElement('p');
+    warning.className = 'notice danger';
+    warning.textContent = SAFETY_FIRST;
+    box.appendChild(warning);
+  }
   const text = document.createElement('p');
   text.textContent = message;
   box.appendChild(text);
@@ -495,78 +535,119 @@ async function sendRequest(request) {
 }
 
 async function deliver(request) {
-  const { data, button, fields, success } = request;
+  const { data, button, fields, success, emergency = false } = request;
   const content = JSON.stringify(data);
   const submissionId = lastSent?.content === content ? lastSent.submissionId : newId();
   const body = { submissionId, ...data };
   const route = sendRoute();
+  const say = (message, options = {}) => showStatus(button, message, { emergency, ...options });
 
   if (route === 'none') {
-    showStatus(button, 'Your request was not sent. Please open this app from our Telegram bot, or call us.', { call: true });
+    say('Your request was not sent. Please open this app from our Telegram bot, or call us.', { call: true });
     return;
   }
   if (route === 'chat') {
     // Telegram gives no result here and closes the app, so promise nothing yet.
     const message = JSON.stringify(body);
     if (new TextEncoder().encode(message).length > SEND_DATA_LIMIT_BYTES) {
-      showStatus(button, 'Your request was not sent because it is too long. Please shorten your notes.', { call: true });
+      say('Your request was not sent because it is too long. Please shorten your notes.', { call: true });
       return;
     }
     try {
       tg.sendData(message);
-      showStatus(button, 'Sending through Telegram. Look for our reply in the chat. If you do not see one, please call us.', { call: true });
+      say('Sending through Telegram. Look for our reply in the chat. If you do not see one, please call us.', { call: true });
     } catch {
-      showStatus(button, 'Your request was not sent. Please call us.', { call: true });
+      say('Your request was not sent. Please call us.', { call: true });
     }
     return;
   }
 
   lastSent = { content, submissionId };
-  showStatus(button, 'Sending…', { busy: true });
+  say('Sending…', { busy: true });
   let answer = await postJson('/api/miniapp/submit', body, SEND_TIMEOUT_MS);
   for (const pause of RETRY_WAITS_MS) {
     if (!isWorthRetrying(answer)) break;
-    showStatus(button, 'Still trying to reach us…', { busy: true });
+    say('Still trying to reach us…', { busy: true });
     await wait(pause);
     answer = await postJson('/api/miniapp/submit', body, SEND_TIMEOUT_MS);
   }
 
   if (isAccepted(answer)) {
-    showStatus(button, '');
-    const receipt = answer.body.data.receipt;
-    showSuccess(success, receipt?.receipt_id || receipt?.request_id || receipt?.id || receipt?.approval_id);
+    say('');
+    showSuccess({ title: 'Request Received', message: success, reference: receiptNumber(answer), emergency });
+    return;
+  }
+  const again = () => sendRequest(request);
+  const outcome = answer.body?.data;
+  if (isWithStaff(answer)) {
+    say('');
+    showSuccess({
+      title: 'Request Saved',
+      message: 'We saved your request and alerted our staff. Nothing is booked yet: a person needs to contact you first. '
+        + `If you do not hear from us, or you need help soon, call ${PHONE}.`,
+      reference: outcome.reference,
+      emergency
+    });
+    return;
+  }
+  buzz('notificationOccurred', 'error');
+  if (outcome?.received === true) {
+    // An answer without a receipt cannot be looked up later, so it is not proof.
+    say('We could not confirm that your request arrived. Please call us.', { call: true });
+    return;
+  }
+  if (outcome?.saved === true) {
+    say(`Please call us now. We saved your request${outcome.reference ? ` (reference ${outcome.reference})` : ''}, but no person has been told about it yet.`, { retry: again, call: true });
+    return;
+  }
+  if (outcome?.saved === false) {
+    say('Your request was not saved. Please call us.', { retry: again, call: true });
     return;
   }
 
-  const problems = answer.body?.data?.fields;
+  const problems = outcome?.fields;
   if (answer.status === 400 && problems && typeof problems === 'object') {
-    showStatus(button, 'Your request was not sent. Please check the details marked above.', { call: true });
+    say('Your request was not sent. Please check the details marked above.', { call: true });
     if (!showErrors(fields, problems)) return;
   }
-  buzz('notificationOccurred', 'error');
-  if (answer.status === 401 || answer.status === 403) {
-    showStatus(button, 'Your request was not sent because your Telegram sign-in ran out. Please close this app and open it again, or call us.', { call: true });
+  if (answer.status === 401) {
+    say('Your request was not sent because your Telegram sign-in ran out. Please close this app and open it again, or call us.', { call: true });
+  } else if (answer.status === 403) {
+    say('Your request was not sent. Something is set up wrong on our side. Please call us.', { call: true });
   } else if (answer.status === 429) {
-    showStatus(button, 'Your request was not sent. Please wait a minute and try again.', { retry: () => sendRequest(request), call: true });
+    say('Your request was not sent. Please wait a minute and try again.', { retry: again, call: true });
   } else if (answer.status >= 400 && answer.status < 500) {
-    showStatus(button, 'Your request was not sent. We could not accept these details. Please check them or call us.', { call: true });
+    say('Your request was not sent. We could not accept these details. Please check them or call us.', { call: true });
   } else {
-    showStatus(button, 'Your request was not sent. We could not reach our system.', { retry: () => sendRequest(request), call: true });
+    // The connection may have dropped after the bot took it, so do not claim either way.
+    say('We could not confirm that your request arrived. Please try again, or call us.', { retry: again, call: true });
   }
 }
 
-const isAccepted = ({ status, body }) => (
-  status >= 200 && status < 300 && body?.success === true && body.data?.received === true
+const receiptNumber = ({ body }) => {
+  const receipt = body?.data?.receipt;
+  return receipt?.receipt_id || receipt?.request_id || receipt?.id || receipt?.approval_id || '';
+};
+const isOk = ({ status, body }) => status >= 200 && status < 300 && body?.success === true;
+/** The office system took it and gave a number that can be looked up. */
+const isAccepted = (answer) => isOk(answer) && answer.body.data?.received === true && Boolean(receiptNumber(answer));
+/** The bot saved it and the note to staff was delivered. */
+const isWithStaff = (answer) => (
+  isOk(answer) && answer.body.data?.saved === true && answer.body.data.alerted === true && Boolean(answer.body.data.reference)
 );
 
 // Nothing came back, the server is struggling, or a proxy answered for it.
-const isWorthRetrying = (answer) => (
-  answer.status === 0 || answer.status >= 500 || (answer.status < 300 && !isAccepted(answer))
+// An answer that says what happened to the request is final until the customer taps.
+const isWorthRetrying = ({ status, body }) => (
+  body?.data?.saved === undefined && body?.data?.received === undefined
+  && (status === 0 || status >= 500 || status < 300)
 );
 
-function showSuccess(message, reference) {
+function showSuccess({ title, message, reference, emergency }) {
+  byId('success-title').textContent = title;
   byId('success-message').textContent = message;
-  byId('success-reference').textContent = reference ? `Reference: ${reference}` : '';
+  byId('success-reference').textContent = `Reference: ${reference}`;
+  byId('success-emergency').hidden = !emergency;
   navigateTo('success');
   buzz('notificationOccurred', 'success');
 }
@@ -618,11 +699,14 @@ async function sendChatMessage(again) {
   const message = again || input.value.trim();
   if (!message || sendBtn.disabled) return;
   if (!tg.initData) {
+    if (looksLikeEmergency(message)) appendChatBubble(SAFETY_FIRST, 'ai error');
     appendChatBubble(`Chat needs to be opened from our Telegram bot's menu. You can also call us at ${PHONE}.`, 'ai error');
     return;
   }
 
   const question = appendChatBubble(message, 'user');
+  // Shown before anything is sent, so it does not wait for the server.
+  if (looksLikeEmergency(message) && !again) appendChatBubble(SAFETY_FIRST, 'ai error');
   if (!again || input.value.trim() === again) input.value = '';
   sendBtn.disabled = true;
   byId('chat-typing').style.display = 'block';
@@ -646,7 +730,7 @@ async function sendChatMessage(again) {
 }
 
 function addChatActions(failure, question, message, status) {
-  if (status !== 401 && status !== 403) {
+  if (status !== 401) {
     const again = document.createElement('button');
     again.type = 'button';
     again.className = 'retry-btn';
@@ -668,7 +752,7 @@ function addChatActions(failure, question, message, status) {
 }
 
 function chatFailure(status) {
-  if (status === 401 || status === 403) {
+  if (status === 401) {
     return `Your Telegram sign-in ran out. Please close this app and open it again, or call us at ${PHONE}.`;
   }
   if (status === 429) return `That was a lot of questions at once. Please wait a minute, or call us at ${PHONE}.`;
@@ -678,6 +762,7 @@ function chatFailure(status) {
 // Carry the customer's own words into a request, so they do not type it twice.
 function chatToRequest() {
   byId('service-notes').value = chatQuestions.join('\n');
+  updateEmergencyNotes();
   navigateTo('service-request');
   setError(byId('service-notes'), notesProblem('service-notes'));
 }
@@ -712,6 +797,7 @@ document.querySelectorAll('input, textarea, select').forEach((field) => {
     if (field.hasAttribute('aria-invalid')) setError(field, '');
   });
 });
+for (const id of ['service-notes', 'maint-notes']) byId(id).addEventListener('input', updateEmergencyNotes);
 byId('chat-input').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.isComposing) {
     e.preventDefault();

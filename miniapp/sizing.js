@@ -4,13 +4,15 @@
 
    Every rule here takes the larger answer:
    - No coverage choice makes the load smaller than the items the customer picked.
+   - A home counts as the top of the range the customer picked. "I don't know" counts as
+     the largest size here, and a home over 4,500 sq ft gets no size, only an electrician.
    - A home counts for at least MIN_WATTS_PER_SQFT, however few items are picked.
    - The unit is never smaller than SMALLEST_KW_FOR_LOAD allows.
    The last two come from size_generator in the Phoenix runtime's
    pricing_engine.py, so the app never suggests less than the office system does.
 
-   MISSING, never guessed: rules for altitude, natural gas or propane, motor
-   starting power, service panel size, and any load above the largest unit
+   MISSING, never guessed: rules for altitude, natural gas or propane, and how much
+   room to leave for them (a question for the electrician), motor starting power, service panel size, and any load above the largest unit
    below. The screen tells the customer these are not counted.
    ============================================= */
 
@@ -39,6 +41,18 @@ const COVERAGE = {
   managed: { name: 'Managed Whole Home', multiplier: 1.0 },
   full: { name: 'Full Whole Home', multiplier: 1.25 }
 };
+const HOME_SIZES = {
+  under_1500: { sqft: 1500, shown: 'counted as 1,500 sq ft' },
+  '1500_2500': { sqft: 2500, shown: 'counted as 2,500 sq ft' },
+  '2500_3500': { sqft: 3500, shown: 'counted as 3,500 sq ft' },
+  '3500_4500': { sqft: 4500, shown: 'counted as 4,500 sq ft' },
+  // The least such a home can be. The office gets the choice itself too.
+  over_4500: { sqft: 4501, shown: 'over 4,500 sq ft', electricianOnly: true },
+  unknown: {
+    sqft: 4500,
+    shown: "you are not sure of your home's size, so we counted 4,500 sq ft, the largest we size here. If it is bigger, an electrician must size it"
+  }
+};
 const BASE_WATTS_PER_SQFT = 0.5;
 const MIN_WATTS_PER_SQFT = 1.5;
 // Loads below `under` watts need at least `kw`. The runtime's largest unit, 26 kW, is
@@ -51,30 +65,39 @@ const SMALLEST_KW_FOR_LOAD = [
 ];
 
 /**
- * @param {{sqft: number, watts: number[], coverage: string}} input
- * @returns null when no item was picked: home size alone says nothing useful.
+ * @param {{homeSize: string, watts: number[], coverage: string}} input
+ * @returns null when no item or no home size was picked: either alone says nothing useful.
  *   Otherwise the load and the unit to suggest. `recommended` is null and
- *   `exceedsTool` true when no unit in the list is big enough.
+ *   `exceedsTool` true when no unit in the list is big enough, or when
+ *   `electricianOnly` says the home is too big for this tool.
  */
-function sizeGenerator({ sqft, watts, coverage }) {
-  if (watts.length === 0) return null;
+function sizeGenerator({ homeSize, watts, coverage }) {
+  if (watts.length === 0 || !Object.hasOwn(HOME_SIZES, homeSize || '')) return null;
+  const { sqft, electricianOnly = false } = HOME_SIZES[homeSize];
   const picked = watts.reduce((sum, value) => sum + value, 0);
-  const base = Math.round((sqft || 0) * BASE_WATTS_PER_SQFT);
+  const base = Math.round(sqft * BASE_WATTS_PER_SQFT);
   const adjusted = Math.max(
     Math.round((picked + base) * COVERAGE[coverage].multiplier),
-    Math.round((sqft || 0) * MIN_WATTS_PER_SQFT)
+    Math.round(sqft * MIN_WATTS_PER_SQFT)
   );
+  if (electricianOnly) {
+    return {
+      sqft, pickedWatts: picked, watts: adjusted, requiredKW: null, recommended: null, alternative: null, exceedsTool: true, electricianOnly
+    };
+  }
   const requiredKW = Math.max(
     Math.ceil(adjusted / 1000),
     SMALLEST_KW_FOR_LOAD.find((band) => adjusted < band.under).kw
   );
   const index = GENERATORS.findIndex((unit) => unit.kw >= requiredKW);
   return {
+    sqft,
     pickedWatts: picked,
     watts: adjusted,
     requiredKW,
     recommended: GENERATORS[index] || null,
     alternative: index === -1 ? null : GENERATORS[index + 1] || null,
-    exceedsTool: index === -1
+    exceedsTool: index === -1,
+    electricianOnly
   };
 }

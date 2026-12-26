@@ -910,3 +910,7 @@ button:disabled { cursor: default; }
 @media (max-width: 340px) { .field-row { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 .notice a { white-space: nowrap; }
+.danger-line { background: var(--surface); border-left: 4px solid var(--danger); border-radius: var(--radius-sm); padding: 8px 12px; margin: 0 0 12px; font-size: 14px; line-height: 1.4; flex: none; }
+.danger-line a { color: inherit; font-weight: 700; white-space: nowrap; }
+.chat-body .danger-line { margin-bottom: 0; }
+.chat-bubble, .send-status .notice { white-space: pre-line; }

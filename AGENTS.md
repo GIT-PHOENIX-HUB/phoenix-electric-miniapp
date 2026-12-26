@@ -13,7 +13,11 @@ This is what Phoenix Electric's customers see. It is public, and so is the repo.
   `saved` and `alerted` both true means "saved, and our staff were alerted". Anything else means "please call". `tg.sendData` gives no result and does
   nothing unless the app was opened from a chat keyboard button, so it is never proof.
 - Show a generator model or price before an item is picked, or a unit smaller than what was picked.
-- Hide the 911 message when someone picks Emergency or types danger words.
+- Hide the 911 message when someone picks Emergency or types danger words, or remove the fixed 911 line on the
+  forms and chat. It covers words no list knows. Every 911 message is in English and Spanish.
+- Have danger rules of its own. `miniapp/danger-rules.js` is the same file as `src/danger-rules.js` in phoenix-echo-bot.
+  Change both together, with its hash: `contract/danger-rules.sha256` here, `tests/fixtures/danger-rules.sha256` there.
+- Size a home without a home size, or give a model for a home over 4,500 sq ft.
 - Show a generator size without saying a licensed electrician must confirm it.
 - Invent a sizing rule. Add a missing one to the list in `BUILD_DOC.md` instead.
 - Call a visit booked. Staff confirm bookings.

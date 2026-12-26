@@ -150,8 +150,8 @@ test('the office sees the same generator, load and total as the customer', async
   await app.until(() => app.screen() === 'success');
   const note = telegram.state.sent[0].text;
   assert.match(shown, /Generac 14kW Guardian.*\$13,517\.76/);
-  assert.match(shown, /5\.3 kW/);
-  for (const part of ['Customer was shown: Generac 14kW Guardian', 'Total shown: $13517.76', 'Load: 5.3 kW']) {
+  assert.match(shown, /5\.\d kW/);
+  for (const part of ['Customer was shown: Generac 14kW Guardian', 'Total shown: $13517.76', `Load: ${shown.match(/5\.\d kW/)[0]}`, 'Home size: 2500 sq ft']) {
     assert.ok(note.includes(part), part);
   }
 });
@@ -165,13 +165,60 @@ test('the app and the bot agree on which words mean danger', async (t) => {
     ['burned out light', false], ['natural gas generator', false], ['', false]
   ]) {
     assert.equal(looksLikeEmergency(text), expected, text);
-    assert.equal(app.window.looksLikeEmergency(text), expected, text);
+    assert.equal(app.window.PHOENIX_DANGER.looksLikeEmergency(text), expected, text);
   }
-  const patterns = (source) => source.slice(source.indexOf('const ALARM ='), source.indexOf('];', source.indexOf('const DANGER')));
-  assert.equal(
-    patterns(readFileSync(new URL('../../miniapp/app.js', import.meta.url), 'utf8')),
-    patterns(readFileSync(resolve(botDir, 'src/emergency.js'), 'utf8'))
+  // One rule set, two copies.
+  assert.ok(
+    readFileSync(new URL('../../miniapp/danger-rules.js', import.meta.url))
+      .equals(readFileSync(resolve(botDir, 'src/danger-rules.js'))),
+    'miniapp/danger-rules.js and src/danger-rules.js in phoenix-echo-bot must be the same file'
   );
+  const { about, ...sets } = JSON.parse(readFileSync(resolve(botDir, 'tests/fixtures/danger-messages.json'), 'utf8'));
+  assert.ok(about);
+  let compared = 0;
+  for (const { danger, ordinary } of Object.values(sets)) for (const [, , text] of [...danger, ...ordinary]) {
+    assert.equal(app.window.PHOENIX_DANGER.looksLikeEmergency(text), looksLikeEmergency(text), text);
+    compared += 1;
+  }
+  assert.ok(compared > 600);
+});
+
+test('danger the review found missing: the app warns, before and after sending, and staff get an emergency', async (t) => {
+  runtime.state.mode = 'scaffold';
+  for (const notes of ['hay una fuga de gas en la cocina', 'my house is on fier', 'there is a fire up in my attic']) {
+    telegram.state.sent.length = 0;
+    const app = await open(t, 'service-request');
+    fill.service(app);
+    app.type('#service-notes', notes);
+    assert.equal(app.shown('#emergency-note'), true, notes);
+    app.click('#service-submit');
+    await app.until(() => app.screen() === 'success');
+    assert.equal(app.shown('#success-emergency'), true, notes);
+    assert.match(telegram.state.sent[0].text, /^🚨 POSSIBLE EMERGENCY/);
+  }
+});
+
+test('a gas leak in the app chat, in Spanish, reaches staff', async (t) => {
+  telegram.state.sent.length = 0;
+  const app = await open(t, 'chat');
+  app.type('#chat-input', 'hay una fuga de gas en la cocina');
+  app.click('#chat-send');
+  await app.until(() => telegram.state.sent.some((note) => /POSSIBLE EMERGENCY[\s\S]*fuga de gas/.test(note.text)));
+  await app.until(() => !app.$('#chat-send').disabled);
+});
+
+test('a home over 4,500 sq ft: the office sees that an electrician must size it', async (t) => {
+  runtime.state.mode = 'scaffold';
+  const app = await open(t, 'generator-sizing');
+  fill.generator(app);
+  app.click('[data-size="over_4500"]');
+  app.click('#calculate-btn');
+  app.click('#gen-submit');
+  await app.until(() => app.screen() === 'success');
+  const note = telegram.state.sent[0].text;
+  assert.match(note, /Customer was shown: no size, the home is larger than the app covers/);
+  assert.match(note, /OVER 4,500 sq ft.*electrician must size/);
+  assert.doesNotMatch(note, /Generac \d|\$/);
 });
 
 test('an expired sign-in tells the customer to reopen the app', async (t) => {

@@ -131,7 +131,7 @@ test('screen readers hear which choices are on from the start', async (t) => {
   const app = await openApp();
   t.after(app.close);
   assert.equal(app.$('[data-coverage="managed"]').getAttribute('aria-pressed'), 'true');
-  for (const other of ['[data-coverage="full"]', '[data-cat="panels"]', '[data-sqft="2000"]', '[data-urgency="flexible"]']) {
+  for (const other of ['[data-coverage="full"]', '[data-cat="panels"]', '[data-size="1500_2500"]', '[data-urgency="flexible"]']) {
     assert.equal(app.$(other).getAttribute('aria-pressed'), 'false', other);
   }
 });

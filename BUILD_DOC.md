@@ -39,9 +39,14 @@ decision before the tool can account for them:
 Rules in use that need an electrician's approval. Each takes the larger answer:
 
 - No coverage choice cuts the load. Essentials Only used to take 25% off, which could go below what was picked
+- A home size is required. Each choice counts as the top of its range. "I don't know" counts as 4,500 sq ft
+- A home over 4,500 sq ft gets no model or price. An electrician sizes it
 - A home counts for at least 1.5 watts per square foot, as in the runtime
 - Under 8 kW of load gets at least a 14 kW unit, under 14 kW at least 18 (shown as 20), under 22 kW at least 22,
   as in the runtime. The 7, 10, 16 and 24 kW units are therefore never the first suggestion
+
+**Open question for the electrician: how much room to leave for altitude and natural gas.** Both lower what a
+generator can deliver. Today the app can suggest a 22 kW unit for a load of 21.9 kW, and only says that they are not counted.
 
 The runtime also has its own list of units and prices, different from this app's. Staff see what the customer saw.
 

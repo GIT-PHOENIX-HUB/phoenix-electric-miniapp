@@ -14,7 +14,7 @@ export default [
   {
     files: ['miniapp/app.js'],
     languageOptions: {
-      globals: { CONFIG: 'readonly', INSTALL_PACKAGE: 'readonly', COVERAGE: 'readonly', sizeGenerator: 'readonly' }
+      globals: { CONFIG: 'readonly', INSTALL_PACKAGE: 'readonly', COVERAGE: 'readonly', HOME_SIZES: 'readonly', sizeGenerator: 'readonly' }
     }
   },
   { files: ['tests/layout/**/*.js'], languageOptions: {

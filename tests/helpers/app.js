@@ -33,16 +33,17 @@ export function standInTelegram(overrides = {}) {
 /**
  * `server(path, body, init)` returns { status, body }, or throws to act as a
  * dead connection. Waits inside the app run `speed` times faster than real time.
+ * `without` names a script that did not load.
  * Use 1 when the server is a real one that needs real time to answer.
  */
-export async function openApp({ telegram = {}, noTelegram = false, speed = 100, server, url = 'https://app.example/miniapp/' } = {}) {
+export async function openApp({ telegram = {}, noTelegram = false, without = '', speed = 100, server, url = 'https://app.example/miniapp/' } = {}) {
   const requests = [];
   const errors = [];
   const { tg, calls } = standInTelegram(telegram);
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', (error) => errors.push(error));
   const html = read('index.html');
-  const scripts = [...html.matchAll(LOCAL_SCRIPTS)].map((match) => match[1]);
+  const scripts = [...html.matchAll(LOCAL_SCRIPTS)].map((match) => match[1]).filter((file) => file !== without);
   const dom = new JSDOM(html, { url, runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole });
   const { window } = dom;
   if (!noTelegram) window.Telegram = { WebApp: tg };
@@ -142,7 +143,7 @@ export const fill = {
     app.type('#service-notes', 'Panel hums at night');
   },
   generator(app) {
-    app.click('[data-sqft="2000"]');
+    app.click('[data-size="1500_2500"]');
     app.click('[data-label="Central AC (3-ton)"]');
     app.click('[data-label="Refrigerator"]');
     app.click('#calculate-btn');

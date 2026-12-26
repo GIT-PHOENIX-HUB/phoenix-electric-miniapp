@@ -21,6 +21,7 @@ them and passes them to the Phoenix runtime.
 miniapp/            the app: plain HTML, CSS and JavaScript, no build step
   index.html        every screen
   app.js            forms, sending, retries, chat
+  danger-rules.js   which words mean danger, and the 911 wording (same file as in the bot)
   sizing.js         generator sizing rules, and what they leave out
   config.js         server address
   DEPLOYMENT.md     how a person puts it live

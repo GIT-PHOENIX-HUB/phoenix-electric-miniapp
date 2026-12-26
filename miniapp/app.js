@@ -38,39 +38,19 @@ const MAINT_SERVICES = {
 };
 
 // ── Danger words ──
-// The same patterns as src/emergency.js in phoenix-echo-bot. test:fit checks that both
-// give the same answer. An unneeded warning costs a moment; a missed one can cost a life.
-const ALARM = /\b(?:smoke|fire|co|carbon monoxide|gas)(?:\s*(?:\/|and|&)\s*(?:smoke|co|carbon monoxide))?\s*(?:detector|alarm|sensor)s?\b/g;
-const ALARM_SOUNDING = /going off|goes off|went off|sounding|ringing|beeping|chirping|blaring/;
-const HARMLESS = /\bfire\s?(?:place|pit|wood)s?\b|\bfire(?:-|\s)rated\b|\bfires? up\b|\bspark\s?plugs?\b|\bburn(?:ed|t)[\s-]out\b/g;
-const DANGER = [
-  /\bsmok(?:e|es|ed|ey|y|ing)\b|\bfires?\b|\bflam(?:e|es|ing)\b|\bburn(?:s|ing|ed|t)\b|\bscorch/,
-  /\bspark(?:s|ed|y|ing)?\b|\barcing\b|\bmelt(?:s|ed|ing)\b|\bexplo(?:de|ded|ding|sion)/,
-  /\bshock(?:s|ed|ing)?\b|\belectrocut|\bzapped\b|\bcarbon monoxide\b|\b911\b/,
-  /\b(?:down(?:ed)?|fallen|hanging|live|exposed)\s+(?:power\s?|electric(?:al)?\s)?(?:line|wire|cable)s?\b/,
-  /\b(?:line|wire|cable|pole)s?\s+(?:(?:is|are|has|have|just)\s+)*(?:down|fell|fallen|came down)\b/,
-  /\bgas\s+(?:smell|leak|odou?r)|\b(?:smell|odou?r)\w*\s+(?:\w+\s+){0,2}(?:gas|propane)\b|\b(?:gas|propane)\b.{0,15}\bleak|\bleak\w*\s+(?:gas|propane)\b/,
-  /\b(?:humo|fuego|incendio|chispas?|quemad[oa]|quemando|emergencia)\b|\b(?:olor|huele) a gas\b/
-];
-
-function looksLikeEmergency(value) {
-  let text = String(value ?? '').toLowerCase();
-  // An alarm that is sounding is a danger by itself. One to buy or fit is not.
-  if (text.search(ALARM) !== -1 && ALARM_SOUNDING.test(text)) return true;
-  text = text.replace(ALARM, ' ');
-  text = text.replace(HARMLESS, ' ');
-  return DANGER.some((pattern) => pattern.test(text));
-}
-
-const SAFETY_FIRST = 'Smoke, fire, sparks, a shock, a downed line or a gas smell? '
-  + `Leave the area now and call 911 first. Once you are safe, call us at ${PHONE}.`;
+// From danger-rules.js, which phoenix-echo-bot shares byte for byte. If that file did not
+// load, every message gets the warning: an unneeded one costs a moment.
+const { looksLikeEmergency, SAFETY_FIRST } = window.PHOENIX_DANGER || {
+  looksLikeEmergency: (value) => Boolean(String(value ?? '').trim()),
+  SAFETY_FIRST: `In danger? Leave and call 911, then call us at ${PHONE}.\n\n¿En peligro? Salga y llame al 911, y luego llámenos al ${PHONE}.`
+};
 
 // ── State ──
 const state = {
   category: null,
   urgency: null,
   property: null,
-  sqft: null,
+  homeSize: null,
   coverage: 'managed',
   selectedMaint: null,
   location: null,
@@ -273,7 +253,7 @@ function clearSizing() {
 
 function selectSize(btn) {
   pick(btn, '.size-options');
-  state.sqft = parseInt(btn.dataset.sqft, 10);
+  state.homeSize = btn.dataset.size;
   clearSizing();
 }
 
@@ -295,27 +275,35 @@ function packageRow(label, amount) {
 
 function calculateGenerator() {
   const checked = [...document.querySelectorAll('.circuit-grid input:checked')];
+  const problems = {};
+  if (!state.homeSize) problems.homeSize = 'Please choose your home size. If you are not sure, pick "I don\'t know".';
   if (checked.length === 0) {
+    problems.calc = `Please pick at least one item to keep on. Home size alone is not enough to suggest a generator. Not sure? Call us at ${PHONE}.`;
+  }
+  if (Object.keys(problems).length > 0) {
     clearSizing();
-    showErrors({ calc: 'sizing-calc-group' }, {
-      calc: `Please pick at least one item to keep on. Home size alone is not enough to suggest a generator. Not sure? Call us at ${PHONE}.`
-    });
+    showErrors({ homeSize: 'sizing-size-group', calc: 'sizing-calc-group' }, problems);
     return;
   }
   const circuits = checked.map((box) => box.dataset.label);
   const result = sizeGenerator({
-    sqft: state.sqft || 0,
+    homeSize: state.homeSize,
     watts: checked.map((box) => parseInt(box.value, 10)),
     coverage: state.coverage
   });
-  const { recommended, alternative } = result;
+  const { recommended, alternative, electricianOnly } = result;
 
   byId('load-summary').innerHTML =
-    `Estimated load: <strong>${(result.watts / 1000).toFixed(1)} kW</strong> (${result.watts.toLocaleString()}W)<br>` +
+    `Estimated load: <strong>${electricianOnly ? 'at least ' : ''}${(result.watts / 1000).toFixed(1)} kW</strong> (${result.watts.toLocaleString()}W)<br>` +
     `Items picked: ${circuits.join(', ')}<br>` +
-    `Coverage: ${COVERAGE[state.coverage].name}`;
+    `Coverage: ${COVERAGE[state.coverage].name}<br>` +
+    `Home size: ${HOME_SIZES[state.homeSize].shown}`;
 
   byId('sizing-too-big').style.display = result.exceedsTool ? 'block' : 'none';
+  byId('too-big-title').textContent = electricianOnly ? 'An electrician needs to size this one' : 'Larger than this tool covers';
+  byId('too-big-detail').textContent = electricianOnly
+    ? 'For homes over 4,500 sq ft we do not guess a size or a price. Send your details and an electrician will size it with you.'
+    : 'What you picked, with your home size, adds up to more than the biggest size listed here, so we will not guess. Send your details and an electrician will size it with you.';
   for (const id of ['recommended-gen', 'alt-gen', 'package-breakdown']) {
     byId(id).style.display = result.exceedsTool ? 'none' : 'block';
   }
@@ -344,7 +332,7 @@ function calculateGenerator() {
       <span class="total-amount">${money(total)}</span>`;
   }
 
-  state.genResult = { ...result, total, circuits, coverage: state.coverage, sqft: state.sqft || 0 };
+  state.genResult = { ...result, total, circuits, coverage: state.coverage, homeSize: state.homeSize };
   const results = byId('sizing-results');
   results.style.display = 'block';
   results.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -365,6 +353,7 @@ function submitGeneratorLead() {
     type: 'generator_lead',
     name: inputValue('gen-name'),
     phone: inputValue('gen-phone'),
+    homeSize: result.homeSize,
     sqft: result.sqft,
     pickedWatts: result.pickedWatts,
     totalLoadWatts: result.watts,

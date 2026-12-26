@@ -86,6 +86,7 @@
         <h2>Request Service</h2>
       </div>
       <div class="screen-body">
+        <p class="danger-line"><strong>In danger? Leave and call <a href="tel:911">911</a>.</strong> <span lang="es">¿En peligro? Salga y llame al <a href="tel:911">911</a>.</span></p>
         <div class="form-group" id="service-category-group">
           <span class="group-label">What do you need?</span>
           <div class="category-grid">
@@ -129,8 +130,11 @@
             </button>
           </div>
           <p id="emergency-note" class="notice danger" role="alert" hidden>
-            Smoke, fire, sparks, a shock, a downed line or a gas smell? Leave the area now and call <a href="tel:911">911</a> first.
+            Smoke, fire, sparks, a shock, a downed line, a gas smell or a carbon monoxide alarm? Leave the area now and call <a href="tel:911">911</a> first.
             Once you are safe, call us at <a href="tel:+17204417499">(720) 441-7499</a>.
+            <br><br>
+            <span lang="es">¿Humo, fuego, chispas, una descarga eléctrica, un cable caído, olor a gas o una alarma de monóxido? Salga de ahí ahora y llame primero al <a href="tel:911">911</a>.
+            Cuando esté a salvo, llámenos al <a href="tel:+17204417499">(720) 441-7499</a>.</span>
           </p>
         </div>
         <div class="form-group" id="service-property-group">
@@ -182,11 +186,12 @@
         <div class="form-group" id="sizing-size-group">
           <span class="group-label">Home Size (approx. sq ft)</span>
           <div class="size-options">
-            <button class="size-btn" data-sqft="1500" onclick="selectSize(this)">Under 1,500</button>
-            <button class="size-btn" data-sqft="2000" onclick="selectSize(this)">1,500 – 2,500</button>
-            <button class="size-btn" data-sqft="3000" onclick="selectSize(this)">2,500 – 3,500</button>
-            <button class="size-btn" data-sqft="4000" onclick="selectSize(this)">3,500 – 4,500</button>
-            <button class="size-btn" data-sqft="5000" onclick="selectSize(this)">4,500+</button>
+            <button class="size-btn" data-size="under_1500" onclick="selectSize(this)">Under 1,500</button>
+            <button class="size-btn" data-size="1500_2500" onclick="selectSize(this)">1,500 – 2,500</button>
+            <button class="size-btn" data-size="2500_3500" onclick="selectSize(this)">2,500 – 3,500</button>
+            <button class="size-btn" data-size="3500_4500" onclick="selectSize(this)">3,500 – 4,500</button>
+            <button class="size-btn" data-size="over_4500" onclick="selectSize(this)">Over 4,500</button>
+            <button class="size-btn" data-size="unknown" onclick="selectSize(this)">I don't know</button>
           </div>
         </div>
         <div class="form-group">
@@ -244,8 +249,8 @@
             <p>Not counted here: altitude, natural gas or propane, the extra power motors need to start, and the size of your electrical panel.</p>
           </div>
           <div id="sizing-too-big" class="gen-card recommended" style="display:none;">
-            <div class="gen-model">Larger than this tool covers</div>
-            <div class="gen-detail">What you picked adds up to more than the biggest size listed here, so we will not guess. Send your details and an electrician will size it with you.</div>
+            <div id="too-big-title" class="gen-model">Larger than this tool covers</div>
+            <div id="too-big-detail" class="gen-detail"></div>
           </div>
           <div id="recommended-gen" class="gen-card recommended"></div>
           <div id="alt-gen" class="gen-card alt"></div>
@@ -277,6 +282,7 @@
         <h2>Generator Maintenance</h2>
       </div>
       <div class="screen-body">
+        <p class="danger-line"><strong>In danger? Leave and call <a href="tel:911">911</a>.</strong> <span lang="es">¿En peligro? Salga y llame al <a href="tel:911">911</a>.</span></p>
         <p class="section-intro">Keep your Generac running strong. Select a service below.</p>
         <div class="form-group" id="maint-service-group">
         <div class="maint-list">
@@ -361,8 +367,11 @@
             <label for="maint-notes">Notes (optional)</label>
             <textarea id="maint-notes" maxlength="2000" placeholder="Any details about the issue..." rows="2"></textarea>
             <p id="maint-emergency-note" class="notice danger" role="alert" hidden>
-              Smoke, fire, sparks, a shock, a downed line or a gas smell? Leave the area now and call <a href="tel:911">911</a> first.
-              Once you are safe, call us at <a href="tel:+17204417499">(720) 441-7499</a>.
+              Smoke, fire, sparks, a shock, a downed line, a gas smell or a carbon monoxide alarm? Leave the area now and call <a href="tel:911">911</a> first.
+            Once you are safe, call us at <a href="tel:+17204417499">(720) 441-7499</a>.
+            <br><br>
+            <span lang="es">¿Humo, fuego, chispas, una descarga eléctrica, un cable caído, olor a gas o una alarma de monóxido? Salga de ahí ahora y llame primero al <a href="tel:911">911</a>.
+            Cuando esté a salvo, llámenos al <a href="tel:+17204417499">(720) 441-7499</a>.</span>
             </p>
           </div>
           <button id="maint-submit" class="submit-btn" onclick="submitMaintRequest()">
@@ -424,6 +433,7 @@
         <h2>Ask Phoenix Electric</h2>
       </div>
       <div class="screen-body chat-body">
+        <p class="danger-line"><strong>In danger? Leave and call <a href="tel:911">911</a>.</strong> <span lang="es">¿En peligro? Salga y llame al <a href="tel:911">911</a>.</span></p>
         <div id="chat-messages" class="chat-messages" role="log" aria-live="polite">
           <div class="chat-bubble ai">Hi! I'm Phoenix Electric's automated assistant. Ask me about our services or your generator. I can't book visits or give prices. For those, send a request or call (720) 441-7499.</div>
         </div>
@@ -444,8 +454,11 @@
         <div class="success-icon">&#10004;</div>
         <h2 id="success-title">Request Received</h2>
         <p id="success-emergency" class="notice danger" role="alert" hidden>
-          Smoke, fire, sparks, a shock, a downed line or a gas smell? Leave the area now and call <a href="tel:911">911</a> first.
-          Once you are safe, call us at <a href="tel:+17204417499">(720) 441-7499</a>.
+          Smoke, fire, sparks, a shock, a downed line, a gas smell or a carbon monoxide alarm? Leave the area now and call <a href="tel:911">911</a> first.
+            Once you are safe, call us at <a href="tel:+17204417499">(720) 441-7499</a>.
+            <br><br>
+            <span lang="es">¿Humo, fuego, chispas, una descarga eléctrica, un cable caído, olor a gas o una alarma de monóxido? Salga de ahí ahora y llame primero al <a href="tel:911">911</a>.
+            Cuando esté a salvo, llámenos al <a href="tel:+17204417499">(720) 441-7499</a>.</span>
         </p>
         <p id="success-message"></p>
         <p id="success-reference" class="reference"></p>
@@ -458,6 +471,7 @@
   <script src="config.js"></script>
   <script src="design-system.js"></script>
   <script src="sizing.js"></script>
+  <script src="danger-rules.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -133,18 +133,18 @@ test('the app never suggests a smaller generator than the runtime does for the s
   const app = await openApp();
   t.after(app.close);
   let compared = 0;
-  for (const sqft of [0, 1500, 3000, 5000]) {
+  for (const homeSize of ['under_1500', '1500_2500', '2500_3500', '3500_4500']) {
     for (const watts of [400, 4300, 6999, 7999, 8000, 9000, 13999, 14000, 21999, 22000]) {
       for (const coverage of ['essential', 'managed', 'full']) {
-        const shown = app.window.eval(`sizeGenerator(${JSON.stringify({ sqft, watts: [watts], coverage })})`);
+        const shown = app.window.eval(`sizeGenerator(${JSON.stringify({ homeSize, watts: [watts], coverage })})`);
         const response = await fetch(`${runtime.url}/v1/intake/size`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': signInitData() },
-          body: JSON.stringify({ sqft, load_watts: shown.watts, coverage, name: 'Test Customer', phone: '7205550123' })
+          body: JSON.stringify({ sqft: shown.sqft, load_watts: shown.watts, coverage, name: 'Test Customer', phone: '7205550123' })
         });
         const { recommended } = await response.json();
         compared += 1;
-        if (shown.recommended) assert.ok(shown.recommended.kw >= recommended.kw, `${sqft} ${watts} ${coverage}`);
+        if (shown.recommended) assert.ok(shown.recommended.kw >= recommended.kw, `${homeSize} ${watts} ${coverage}`);
         else assert.equal(recommended.kw, 26);
       }
     }

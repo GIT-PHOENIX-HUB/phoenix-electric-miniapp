@@ -21,13 +21,13 @@ The bot saves the request, offers it to the Phoenix runtime, and alerts staff in
 ```
 
 ## Step 1: Upload the app files
-All six are needed: `index.html`, `style.css`, `config.js`, `design-system.js`, `sizing.js`, `app.js`.
+All seven are needed: `index.html`, `style.css`, `config.js`, `design-system.js`, `sizing.js`, `danger-rules.js`, `app.js`.
 ```bash
 # On the server
 sudo mkdir -p /opt/phoenix-echo-gateway/miniapp
 
 # From this repo's miniapp/ folder
-scp index.html style.css config.js design-system.js sizing.js app.js \
+scp index.html style.css config.js design-system.js sizing.js danger-rules.js app.js \
   <user>@<server>:/opt/phoenix-echo-gateway/miniapp/
 ```
 

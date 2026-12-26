@@ -9,7 +9,8 @@ This is what Phoenix Electric's customers see. It is public, and so is the repo.
 - Never deploy or message a real person from here.
 
 ## What the app must never do
-- Say a request was received unless the bot returned a receipt. `tg.sendData` gives no result and does
+- Say a request was received unless the bot answered `received: true`, which it does only
+  after the runtime accepts. A reference number may be missing. `tg.sendData` gives no result and does
   nothing unless the app was opened from a chat keyboard button, so it is never proof.
 - Show a generator size without saying a licensed electrician must confirm it.
 - Invent a sizing rule. Add a missing one to the list in `BUILD_DOC.md` instead.

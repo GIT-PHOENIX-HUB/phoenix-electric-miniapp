@@ -45,6 +45,42 @@ test('when the chat fails or stalls, the question is handed back to send again',
   }
 });
 
+test('a failed question has Try Again and a phone link, and is asked once', async (t) => {
+  let up = false;
+  const app = await openChat(t, { server: () => (up ? answer('Yes we do.') : { status: 502, body: {} }) });
+  ask(app, 'Do you do EV chargers?');
+  await app.until(() => app.shown('#chat-messages .retry-btn'), 'Try Again');
+  // One send per tap: the assistant would remember an automatic repeat as a second question.
+  assert.equal(app.requests.length, 1);
+  assert.equal(app.$('#chat-messages .call-link').getAttribute('href'), 'tel:+17209550284');
+  app.type('#chat-input', 'something typed meanwhile');
+  up = true;
+  app.click('#chat-messages .retry-btn');
+  await app.until(() => /Yes we do/.test(app.text('#chat-messages')));
+  assert.equal(app.requests[1].body.message, 'Do you do EV chargers?');
+  assert.equal(app.window.document.querySelectorAll('.chat-bubble.user').length, 1);
+  assert.equal(app.window.document.querySelector('#chat-messages .retry-btn'), null);
+  assert.equal(app.$('#chat-input').value, 'something typed meanwhile');
+});
+
+test('a long chat keeps every word and asks the customer to shorten it', async (t) => {
+  const app = await openChat(t, { server: (path) => (path.endsWith('chat') ? answer('ok') : accepted()) });
+  for (const letter of ['a', 'b', 'c']) {
+    ask(app, letter.repeat(900));
+    await app.until(() => !app.$('#chat-send').disabled && app.$('#chat-messages').lastChild.textContent === 'ok');
+  }
+  app.click('#chat-to-request');
+  assert.equal(app.$('#service-notes').value.length, 2702);
+  assert.match(app.text('#screen-service-request'), /702 characters too long/);
+  app.click('[data-cat="panels"]');
+  app.type('#service-phone', '7205550123');
+  app.click('#service-submit');
+  assert.equal(app.requests.filter((r) => r.path.endsWith('submit')).length, 0);
+  app.type('#service-notes', 'Shorter');
+  app.click('#service-submit');
+  await app.until(() => app.screen() === 'success');
+});
+
 test('chat without a Telegram sign-in explains itself and sends nothing', async (t) => {
   const app = await openChat(t, { telegram: { initData: '' }, server: () => answer('x') });
   ask(app, 'Hello?');

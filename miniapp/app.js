@@ -151,14 +151,13 @@ function setError(target, message) {
     group.appendChild(error);
   }
   error.textContent = message;
+  // A group has no field of its own, so its first button carries the message.
+  const control = target === group ? group.querySelector('button') : target;
+  if (message) control.setAttribute('aria-describedby', error.id);
+  else control.removeAttribute('aria-describedby');
   if (target === group) return;
-  if (message) {
-    target.setAttribute('aria-invalid', 'true');
-    target.setAttribute('aria-describedby', error.id);
-  } else {
-    target.removeAttribute('aria-invalid');
-    target.removeAttribute('aria-describedby');
-  }
+  if (message) target.setAttribute('aria-invalid', 'true');
+  else target.removeAttribute('aria-invalid');
 }
 
 /** Show each problem beside its field. Returns true when there are none. */
@@ -188,6 +187,12 @@ function contactProblems(data) {
   return problems;
 }
 
+// The app can fill notes in from a chat, which the box's own limit does not stop.
+function notesProblem(id) {
+  const extra = byId(id).value.trim().length - byId(id).maxLength;
+  return extra > 0 ? `This is ${extra} characters too long. Please shorten it.` : '';
+}
+
 // ── Service Request Form ──
 const SERVICE_FIELDS = {
   category: 'service-category-group',
@@ -212,6 +217,7 @@ function submitServiceRequest() {
     location: state.location
   };
   const problems = contactProblems(data);
+  if (notesProblem('service-notes')) problems.notes = notesProblem('service-notes');
   if (!data.category) problems.category = 'Please choose what you need.';
   if (!showErrors(SERVICE_FIELDS, problems)) return;
 
@@ -528,7 +534,7 @@ async function deliver(request) {
   if (isAccepted(answer)) {
     showStatus(button, '');
     const receipt = answer.body.data.receipt;
-    showSuccess(success, receipt?.receipt_id || receipt?.request_id || receipt?.id);
+    showSuccess(success, receipt?.receipt_id || receipt?.request_id || receipt?.id || receipt?.approval_id);
     return;
   }
 
@@ -604,18 +610,20 @@ function appendChatBubble(text, who) {
   return bubble;
 }
 
-async function sendChatMessage() {
+// `again` is the question from a failed try. Nothing is resent without a tap: the
+// assistant would remember a silent repeat as a second question.
+async function sendChatMessage(again) {
   const input = byId('chat-input');
   const sendBtn = byId('chat-send');
-  const message = input.value.trim();
+  const message = again || input.value.trim();
   if (!message || sendBtn.disabled) return;
   if (!tg.initData) {
     appendChatBubble(`Chat needs to be opened from our Telegram bot's menu. You can also call us at ${PHONE}.`, 'ai error');
     return;
   }
 
-  appendChatBubble(message, 'user');
-  input.value = '';
+  const question = appendChatBubble(message, 'user');
+  if (!again || input.value.trim() === again) input.value = '';
   sendBtn.disabled = true;
   byId('chat-typing').style.display = 'block';
   const answer = await postJson('/api/miniapp/chat', { message, sessionId: chatSessionId() }, CHAT_TIMEOUT_MS);
@@ -631,9 +639,32 @@ async function sendChatMessage() {
     chatQuestions.pop();
     byId('chat-to-request').hidden = chatQuestions.length === 0;
     if (!input.value) input.value = message;
-    appendChatBubble(chatFailure(answer.status), 'ai error');
+    const failure = appendChatBubble(chatFailure(answer.status), 'ai error');
+    addChatActions(failure, question, message, answer.status);
   }
   input.focus();
+}
+
+function addChatActions(failure, question, message, status) {
+  if (status !== 401 && status !== 403) {
+    const again = document.createElement('button');
+    again.type = 'button';
+    again.className = 'retry-btn';
+    again.textContent = 'Try Again';
+    again.addEventListener('click', () => {
+      if (byId('chat-send').disabled) return;
+      failure.remove();
+      question.remove();
+      sendChatMessage(message);
+    });
+    failure.appendChild(again);
+  }
+  const call = document.createElement('a');
+  call.className = 'call-link';
+  call.href = PHONE_LINK;
+  call.textContent = `Call ${PHONE}`;
+  failure.appendChild(call);
+  failure.scrollIntoView({ block: 'nearest' });
 }
 
 function chatFailure(status) {
@@ -641,13 +672,14 @@ function chatFailure(status) {
     return `Your Telegram sign-in ran out. Please close this app and open it again, or call us at ${PHONE}.`;
   }
   if (status === 429) return `That was a lot of questions at once. Please wait a minute, or call us at ${PHONE}.`;
-  return `We couldn't answer right now. Your question is still in the box, so you can send it again, or call us at ${PHONE}.`;
+  return `We couldn't answer right now. You can try again, or call us at ${PHONE}.`;
 }
 
 // Carry the customer's own words into a request, so they do not type it twice.
 function chatToRequest() {
-  byId('service-notes').value = chatQuestions.join('\n').slice(0, byId('service-notes').maxLength);
+  byId('service-notes').value = chatQuestions.join('\n');
   navigateTo('service-request');
+  setError(byId('service-notes'), notesProblem('service-notes'));
 }
 
 // ── Contact details ──

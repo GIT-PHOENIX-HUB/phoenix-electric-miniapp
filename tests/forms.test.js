@@ -86,6 +86,28 @@ test('an empty service form lists every missing answer', async (t) => {
   assert.equal(app.requests.length, 0);
 });
 
+test('a missing choice is announced with the button that gets focus', async (t) => {
+  const app = await openForm(service, { server: () => accepted() });
+  t.after(app.close);
+  app.click('#service-submit');
+  const focused = app.window.document.activeElement;
+  assert.equal(focused, app.$('[data-cat="lighting"]'));
+  assert.match(app.$(`#${focused.getAttribute('aria-describedby')}`).textContent, /choose what you need/);
+  app.click('[data-cat="panels"]');
+  assert.equal(focused.getAttribute('aria-describedby'), null);
+});
+
+test('any reference the bot can return is shown, and an accepted request without one is still accepted', async (t) => {
+  for (const [receipt, shown] of [[{ approval_id: 'A-9' }, 'Reference: A-9'], [{ status: 'queued' }, ''], [undefined, '']]) {
+    const app = await openForm(service, { server: () => ({ status: 200, body: { success: true, data: { received: true, receipt } } }) });
+    t.after(app.close);
+    fill.service(app);
+    app.click('#service-submit');
+    await app.until(() => app.screen() === 'success');
+    assert.equal(app.text('#success-reference'), shown);
+  }
+});
+
 test('double tapping submit sends one request', async (t) => {
   const app = await openForm(service, { server: () => accepted() });
   t.after(app.close);

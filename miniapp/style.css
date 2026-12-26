@@ -886,8 +886,8 @@ body.tg-theme-light textarea {
 
 /* ─── Errors, notices and send status ───────────────────────────────────── */
 [hidden] { display: none !important; }
-:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.circuit-item:focus-within { outline: 2px solid var(--gold); }
+:focus-visible { outline: 2px solid var(--gold-text); outline-offset: 2px; }
+.circuit-item:focus-within { outline: 2px solid var(--gold-text); }
 button:disabled { cursor: default; }
 .back-btn { min-width: 44px; min-height: 44px; }
 .cat-btn, .urgency-btn, .size-btn, .location-btn, .circuit-item { min-height: 44px; }

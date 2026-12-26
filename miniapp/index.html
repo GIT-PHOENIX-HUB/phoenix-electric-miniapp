@@ -88,8 +88,8 @@
       <div class="screen-body">
         <p class="danger-line"><strong>In danger? Leave and call <a href="tel:911">911</a>.</strong> <span lang="es">¿En peligro? Salga y llame al <a href="tel:911">911</a>.</span></p>
         <div class="form-group" id="service-category-group">
-          <span class="group-label">What do you need?</span>
-          <div class="category-grid">
+          <span class="group-label" id="choices-1">What do you need?</span>
+          <div class="category-grid" role="group" aria-labelledby="choices-1">
             <button class="cat-btn" data-cat="lighting" onclick="selectCategory(this)">
               <span class="cat-icon">&#128161;</span>
               <span>Lighting</span>
@@ -117,8 +117,8 @@
           </div>
         </div>
         <div class="form-group" id="service-urgency-group">
-          <span class="group-label">How urgent is this?</span>
-          <div class="urgency-row">
+          <span class="group-label" id="choices-2">How urgent is this?</span>
+          <div class="urgency-row" role="group" aria-labelledby="choices-2">
             <button class="urgency-btn" data-urgency="emergency" onclick="selectUrgency(this)">
               <span class="urgency-dot emergency"></span> Emergency
             </button>
@@ -138,8 +138,8 @@
           </p>
         </div>
         <div class="form-group" id="service-property-group">
-          <span class="group-label">Property Type</span>
-          <div class="urgency-row">
+          <span class="group-label" id="choices-3">Property Type</span>
+          <div class="urgency-row" role="group" aria-labelledby="choices-3">
             <button class="urgency-btn" data-prop="residential" onclick="selectProperty(this)">
               &#127968; Residential
             </button>
@@ -182,10 +182,11 @@
         <h2>Size My Generator</h2>
       </div>
       <div class="screen-body">
+        <p class="danger-line"><strong>In danger? Leave and call <a href="tel:911">911</a>.</strong> <span lang="es">¿En peligro? Salga y llame al <a href="tel:911">911</a>.</span></p>
         <p class="section-intro">Answer a few questions to get an estimated Generac size. A licensed electrician must confirm it before you buy.</p>
         <div class="form-group" id="sizing-size-group">
-          <span class="group-label">Home Size (approx. sq ft)</span>
-          <div class="size-options">
+          <span class="group-label" id="choices-4">Home Size (approx. sq ft)</span>
+          <div class="size-options" role="group" aria-labelledby="choices-4">
             <button class="size-btn" data-size="under_1500" onclick="selectSize(this)">Under 1,500</button>
             <button class="size-btn" data-size="1500_2500" onclick="selectSize(this)">1,500 – 2,500</button>
             <button class="size-btn" data-size="2500_3500" onclick="selectSize(this)">2,500 – 3,500</button>
@@ -195,9 +196,9 @@
           </div>
         </div>
         <div class="form-group">
-          <span class="group-label">What must stay on during an outage?</span>
+          <span class="group-label" id="choices-5">What must stay on during an outage?</span>
           <p class="helper-text">Select all that apply — we'll calculate your load.</p>
-          <div class="circuit-grid">
+          <div class="circuit-grid" role="group" aria-labelledby="choices-5">
             <label class="circuit-item"><input type="checkbox" value="3500" data-label="Central AC (3-ton)"> <span class="circuit-check"></span> Central A/C</label>
             <label class="circuit-item"><input type="checkbox" value="5000" data-label="Central AC (5-ton)"> <span class="circuit-check"></span> Large A/C (5-ton)</label>
             <label class="circuit-item"><input type="checkbox" value="4500" data-label="Electric Furnace/Heat"> <span class="circuit-check"></span> Electric Heat</label>
@@ -219,8 +220,8 @@
           </div>
         </div>
         <div class="form-group">
-          <span class="group-label">Coverage Preference</span>
-          <div class="urgency-row">
+          <span class="group-label" id="choices-6">Coverage Preference</span>
+          <div class="urgency-row" role="group" aria-labelledby="choices-6">
             <button class="urgency-btn" data-coverage="essential" onclick="selectCoverage(this)">
               Essentials Only
             </button>
@@ -283,9 +284,9 @@
       </div>
       <div class="screen-body">
         <p class="danger-line"><strong>In danger? Leave and call <a href="tel:911">911</a>.</strong> <span lang="es">¿En peligro? Salga y llame al <a href="tel:911">911</a>.</span></p>
-        <p class="section-intro">Keep your Generac running strong. Select a service below.</p>
+        <p class="section-intro" id="choices-maint">Keep your Generac running strong. Select a service below.</p>
         <div class="form-group" id="maint-service-group">
-        <div class="maint-list">
+        <div class="maint-list" role="group" aria-labelledby="choices-maint">
           <button type="button" class="maint-card" data-service="annual" aria-pressed="false" onclick="selectMaintService(this)">
             <span class="maint-info">
               <strong>Annual Maintenance Service</strong>

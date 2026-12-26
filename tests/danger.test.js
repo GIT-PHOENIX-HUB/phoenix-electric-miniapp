@@ -22,10 +22,10 @@ test('the shared danger rules are the version both repositories agreed on', () =
     'danger-rules.js changed. Copy it to src/danger-rules.js in phoenix-echo-bot and put the new sha256 in both repositories.');
 });
 
-test('every form with notes and the chat always show the 911 line, before anything is typed', async (t) => {
+test('every form and the chat always show the 911 line, before anything is typed', async (t) => {
   const app = await openApp();
   t.after(app.close);
-  for (const screen of ['service-request', 'maintenance', 'chat']) {
+  for (const screen of ['service-request', 'generator-sizing', 'maintenance', 'chat']) {
     app.window.eval(`navigateTo('${screen}')`);
     const line = `#screen-${screen} .danger-line`;
     assert.equal(app.shown(line), true, screen);

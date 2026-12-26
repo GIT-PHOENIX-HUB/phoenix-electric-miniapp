@@ -362,3 +362,82 @@ test('the booking screen is clear that a chosen day is not confirmed', async (t)
   assert.equal(app.requests.length, 0);
   assert.equal(app.$('#maint-date').getAttribute('aria-invalid'), 'true');
 });
+
+/** A phone whose location answers only when the test says so. */
+function slowLocation() {
+  const waiting = [];
+  return {
+    answer: (location) => waiting.shift()(location),
+    manager: { isLocationAvailable: true, init(done) { done(); }, getLocation(done) { waiting.push(done); } }
+  };
+}
+
+test('a location that failed the second time is not sent from the first time', async (t) => {
+  const phone = slowLocation();
+  const app = await openApp({ telegram: { LocationManager: phone.manager }, server: () => accepted() });
+  t.after(app.close);
+  app.window.eval("navigateTo('service-request')");
+  fill.service(app);
+  app.click('.location-btn');
+  phone.answer({ latitude: 39.7, longitude: -104.9 });
+  app.click('.location-btn');
+  phone.answer(null);
+  app.click('#service-submit');
+  await app.until(() => app.screen() === 'success');
+  assert.equal(app.requests[0].body.location, null);
+});
+
+test('a request with no address waits for the location; a typed address, or a phone that never answers, does not hold it', async (t) => {
+  const start = async () => {
+    const phone = slowLocation();
+    const app = await openApp({ telegram: { LocationManager: phone.manager }, server: () => accepted() });
+    t.after(app.close);
+    app.window.eval("navigateTo('service-request')");
+    fill.service(app);
+    app.type('#service-address', '');
+    app.click('.location-btn');
+    app.click('#service-submit');
+    assert.match(app.text('#screen-service-request'), /still looking for your location/i);
+    assert.equal(app.requests.length, 0);
+    return { app, phone };
+  };
+  const sent = async (app) => {
+    app.click('#service-submit');
+    await app.until(() => app.screen() === 'success');
+    return app.requests[0].body.location;
+  };
+  const found = await start();
+  found.phone.answer({ latitude: 39.7, longitude: -104.9 });
+  assert.deepEqual({ ...await sent(found.app) }, { lat: 39.7, lng: -104.9 });
+
+  const typed = await start();
+  typed.app.type('#service-address', '100 Example St');
+  assert.equal(await sent(typed.app), null);
+
+  const never = await start();
+  await never.app.until(() => /could not get your location/i.test(never.app.text('#location-note')));
+  assert.equal(await sent(never.app), null);
+});
+
+test('a receipt numbered 0 is still a receipt', async (t) => {
+  const app = await openApp({ server: () => accepted(0) });
+  t.after(app.close);
+  app.window.eval("navigateTo('service-request')");
+  fill.service(app);
+  app.click('#service-submit');
+  await app.until(() => app.screen() === 'success');
+  assert.match(app.text('#success-title'), /Request Received/);
+  assert.match(app.text('#success-reference'), /Reference: 0$/);
+});
+
+test('screen readers hear the question with every set of choices', async (t) => {
+  const app = await openApp();
+  t.after(app.close);
+  const sets = [...app.window.document.querySelectorAll('.category-grid, .urgency-row, .size-options, .circuit-grid, .maint-list')];
+  assert.equal(sets.length, 7);
+  for (const set of sets) {
+    assert.equal(set.getAttribute('role'), 'group');
+    const label = app.window.document.getElementById(set.getAttribute('aria-labelledby'));
+    assert.ok(label?.textContent.trim(), set.className);
+  }
+});

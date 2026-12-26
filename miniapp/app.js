@@ -127,28 +127,36 @@ function selectProperty(btn) {
   state.property = btn.dataset.prop;
 }
 
+const LOCATION_WAIT_MS = 15000;
+let findingLocation = null; // the lookup going on now, so a late answer to an older one is ignored
+
 function shareLocation() {
   const note = byId('location-note');
-  const manual = 'We could not get your location. Please type your address instead.';
   const manager = tg.LocationManager;
+  state.location = null; // a failed new try must not send the old place
   if (!manager) {
     note.textContent = 'Location sharing needs Telegram on a phone. Please type your address instead.';
     return;
   }
-  manager.init(() => {
-    if (!manager.isLocationAvailable) {
-      note.textContent = manual;
+  const lookup = {};
+  findingLocation = lookup;
+  note.textContent = 'Looking for your location…';
+  const finish = (loc) => {
+    if (findingLocation !== lookup) return;
+    findingLocation = null;
+    clearTimeout(lookup.timer);
+    if (!loc) {
+      note.textContent = 'We could not get your location. Please type your address instead.';
       return;
     }
-    manager.getLocation((loc) => {
-      if (!loc) {
-        note.textContent = manual;
-        return;
-      }
-      state.location = { lat: loc.latitude, lng: loc.longitude };
-      note.textContent = '✓ Location added to your request.';
-      buzz('notificationOccurred', 'success');
-    });
+    state.location = { lat: loc.latitude, lng: loc.longitude };
+    note.textContent = '✓ Location added to your request.';
+    buzz('notificationOccurred', 'success');
+  };
+  lookup.timer = setTimeout(finish, LOCATION_WAIT_MS, null);
+  manager.init(() => {
+    if (manager.isLocationAvailable) manager.getLocation(finish);
+    else finish(null);
   });
 }
 
@@ -233,6 +241,9 @@ function submitServiceRequest() {
   const problems = contactProblems(data);
   if (notesProblem('service-notes')) problems.notes = notesProblem('service-notes');
   if (!data.category) problems.category = 'Please choose what you need.';
+  if (findingLocation && !data.address) {
+    problems.address = 'We are still looking for your location. Please wait a moment, or type your address.';
+  }
   if (!showErrors(SERVICE_FIELDS, problems)) return;
 
   sendRequest({
@@ -617,8 +628,10 @@ async function deliver(request) {
 }
 
 const receiptNumber = ({ body }) => {
-  const receipt = body?.data?.receipt;
-  return receipt?.receipt_id || receipt?.request_id || receipt?.id || receipt?.approval_id || '';
+  const { receipt_id: receiptId, request_id: requestId, id, approval_id: approvalId } = body?.data?.receipt || {};
+  // 0 is a number that can be looked up too.
+  const found = [receiptId, requestId, id, approvalId].find((value) => typeof value === 'number' || (typeof value === 'string' && value.trim()));
+  return String(found ?? '');
 };
 const isOk = ({ status, body }) => status >= 200 && status < 300 && body?.success === true;
 /** The office system took it and gave a number that can be looked up. */

@@ -51,7 +51,7 @@ export async function openApp({ telegram = {}, noTelegram = false, without = '',
   window.scrollTo = () => {};
   window.Element.prototype.scrollIntoView = () => {};
   const realSetTimeout = window.setTimeout.bind(window);
-  window.setTimeout = (fn, ms = 0) => realSetTimeout(fn, ms / speed);
+  window.setTimeout = (fn, ms = 0, ...args) => realSetTimeout(fn, ms / speed, ...args);
   window.fetch = async (target, init) => {
     const path = new URL(target).pathname;
     const body = JSON.parse(init.body);

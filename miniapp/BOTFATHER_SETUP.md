@@ -1,4 +1,7 @@
-# PhoenixEchoBot — BotFather Configuration
+# BotFather Configuration
+
+`<bot name>` below is the name you gave the bot. It ends in `bot`. The same name goes in `PHOENIX_TELEGRAM_BOT_USERNAME` in
+phoenix-echo-bot, where it is required.
 
 ## 1. Bot Identity
 - `/setname` → Phoenix Electric ⚡
@@ -27,7 +30,8 @@ support - Customer support
 - Bot Settings > Configure Main Mini App → URL: `https://echo.phoenixelectric.life/miniapp`
 
 ## 6. Payments (Phase 2)
-- `/mybots` → @PhoenixEchoBot → Payments → Stripe TEST MODE first
+- `/mybots` → `<bot name>` → Payments → Stripe TEST MODE first
 
 ## 7. Security
-After deployment: `/mybots` → @PhoenixEchoBot → API Token → Revoke current token → Update in VPS + Mac configs
+If the token may have been seen by anyone: `/mybots` → `<bot name>` → API Token → Revoke current token. Put the new one in
+`PHOENIX_TELEGRAM_BOT_TOKEN` for the bot and the runtime, and restart both. Until then the bot cannot answer anyone.

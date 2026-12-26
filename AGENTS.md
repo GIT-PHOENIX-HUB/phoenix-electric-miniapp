@@ -26,6 +26,7 @@ This is what Phoenix Electric's customers see. It is public, and so is the repo.
 - Invent a sizing rule. Add a missing one to the list in `BUILD_DOC.md` instead.
 - Call a visit booked. Staff confirm bookings.
 - Lose what the customer typed when sending fails.
+- Name a Telegram bot, in the app, a link or a document. The name is a setting of phoenix-echo-bot (`PHOENIX_TELEGRAM_BOT_USERNAME`).
 
 ## Working here
 - Node 22. `npm ci`, then `npm run check`. Write the failing test first.

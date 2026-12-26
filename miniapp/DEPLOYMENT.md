@@ -54,33 +54,44 @@ sudo nginx -t && sudo systemctl reload nginx
 ```
 This Nginx block has not been run by the person who wrote it. Check it on the server first.
 
-## Step 3: Switch on the bot side
-Follow `runbooks/channels/MINI-APP.md` in `phoenix-echo-bot`.
+## Step 3: Connect the staff chat and switch on the bot side
+The runtime does not store these forms yet, so **the staff alert is how the office finds out. Do not open the app
+to customers until it works.** While it is off, the app asks customers to call instead.
+
+Follow `runbooks/SETUP.md` in `phoenix-echo-bot` from step 1 to step 5. It is written for a person who does not program, and also
+says how to find the number of the staff chat and what to set first when you upgrade. When you are done, these are set for the bot:
+
+| Setting | What it is |
+|---|---|
+| `PHOENIX_TELEGRAM_ENABLED` | `true` |
+| `PHOENIX_TELEGRAM_BOT_TOKEN` | The bot's token from BotFather. The runtime needs the same one |
+| `PHOENIX_TELEGRAM_BOT_USERNAME` | The bot's name. Required: Telegram stays off without it |
+| `PHOENIX_MINIAPP_NOTIFY_CHAT_ID` | The staff chat. The bot must be in it |
+| `PHOENIX_MINIAPP_ENABLED` | `true` |
+| `PHOENIX_TELEGRAM_MINIAPP_URL` | `https://echo.phoenixelectric.life/miniapp/` |
+| `PHOENIX_MINIAPP_ALLOWED_ORIGIN` | `https://echo.phoenixelectric.life` |
+
+When the bot starts it shows `Telegram: on` and `Staff alerts: on`. **If it does not, stop here.**
 
 ## Step 4: BotFather setup (see BOTFATHER_SETUP.md)
 
 ## Step 5: Test
 1. Browser: https://echo.phoenixelectric.life/miniapp/ opens. Sending says to use Telegram. That is right.
-2. Telegram: Open @PhoenixEchoBot → tap menu button → send one test request → Request Saved with a `PE-` number, and staff get a note with the same number.
-3. Deep link: https://t.me/PhoenixEchoBot?startapp=generator
+2. Telegram: open your bot → tap the menu button → send one test request → Request Saved with a `PE-` number, and staff get a note with the same number.
+3. Send a test maintenance request with a note and a preferred day. Staff can see both, with the name, phone, address and reference number.
+4. Open the generator link below on your phone. The generator screen opens.
 
-## Step 6: Make sure a person gets every request
-The runtime does not store these forms yet, so **the staff alert is how the office finds out. Do not open the app
-to customers until it works.** Set `PHOENIX_MINIAPP_NOTIFY_CHAT_ID` in `phoenix-echo-bot`. While it is off, the app
-asks customers to call instead.
+The bot also keeps every request in full in `.phoenix-intake/requests.jsonl` on its server, readable only by the account that runs it.
 
-To check it, send a test maintenance request with a note and a preferred day. Confirm that staff can see both, with
-the name, phone, address and reference number. The bot also keeps every request in full in
-`.phoenix-intake/requests.jsonl` on its server, readable only by the account that runs it.
-
-## Direct Links
+## Direct links
+Put your bot's name in place of `<bot name>`, and try each link yourself before you give it to anyone.
 ```
-Main App:      https://t.me/PhoenixEchoBot?startapp
-Generator:     https://t.me/PhoenixEchoBot?startapp=generator
-Service:       https://t.me/PhoenixEchoBot?startapp=service
-Maintenance:   https://t.me/PhoenixEchoBot?startapp=maintenance
-Question:      https://t.me/PhoenixEchoBot?startapp=question
+Main App:      https://t.me/<bot name>?startapp
+Generator:     https://t.me/<bot name>?startapp=generator
+Service:       https://t.me/<bot name>?startapp=service
+Maintenance:   https://t.me/<bot name>?startapp=maintenance
+Question:      https://t.me/<bot name>?startapp=question
 ```
 
 ## Security
-Rotate bot token after deployment via BotFather.
+The bot's token is a password. If anyone may have seen it, replace it: step 7 of BOTFATHER_SETUP.md.
